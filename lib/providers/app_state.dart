@@ -102,6 +102,33 @@ class AppState extends ChangeNotifier {
   String? userOotdImage;
   String? partnerOotdImage;
 
+  // Live Status State
+  String? userStatusEmoji;
+  String? userStatusText;
+  DateTime? userStatusUpdatedAt;
+
+  String? partnerStatusEmoji;
+  String? partnerStatusText;
+  DateTime? partnerStatusUpdatedAt;
+
+  String get userStatusDisplay {
+    if (userStatusEmoji != null && userStatusEmoji!.isNotEmpty && userStatusText != null && userStatusText!.isNotEmpty) {
+      return '$userStatusEmoji $userStatusText';
+    }
+    if (userStatusText != null && userStatusText!.isNotEmpty) return userStatusText!;
+    if (userStatusEmoji != null && userStatusEmoji!.isNotEmpty) return userStatusEmoji!;
+    return 'Set status';
+  }
+
+  String get partnerStatusDisplay {
+    if (partnerStatusEmoji != null && partnerStatusEmoji!.isNotEmpty && partnerStatusText != null && partnerStatusText!.isNotEmpty) {
+      return '$partnerStatusEmoji $partnerStatusText';
+    }
+    if (partnerStatusText != null && partnerStatusText!.isNotEmpty) return partnerStatusText!;
+    if (partnerStatusEmoji != null && partnerStatusEmoji!.isNotEmpty) return partnerStatusEmoji!;
+    return 'No status set';
+  }
+
   int _currentCoins = 1000;
   int get currentCoins => _currentCoins;
 
@@ -204,12 +231,35 @@ class AppState extends ChangeNotifier {
       changed = true;
     }
 
-    // Load local cached nickname for partner
+    if (data['status'] != null && data['status'] is Map) {
+      final s = data['status'] as Map;
+      final newEmoji = s['emoji']?.toString();
+      final newText = s['text']?.toString();
+      if (newEmoji != userStatusEmoji || newText != userStatusText) {
+        userStatusEmoji = newEmoji;
+        userStatusText = newText;
+        if (s['updatedAt'] is Timestamp) {
+          userStatusUpdatedAt = (s['updatedAt'] as Timestamp).toDate();
+        }
+        changed = true;
+      }
+    }
+
+    // Load local cached status & nickname for partner
     SharedPreferences.getInstance().then((prefs) {
       final cachedNick = prefs.getString('custom_partner_nickname_$uid');
       if (cachedNick != null && cachedNick.isNotEmpty && cachedNick != customPartnerNickname) {
         customPartnerNickname = cachedNick;
         notifyListeners();
+      }
+      if (userStatusEmoji == null && userStatusText == null) {
+        final cachedEmoji = prefs.getString('user_status_emoji_$uid');
+        final cachedText = prefs.getString('user_status_text_$uid');
+        if (cachedEmoji != null || cachedText != null) {
+          userStatusEmoji = cachedEmoji;
+          userStatusText = cachedText;
+          notifyListeners();
+        }
       }
     });
     
@@ -253,6 +303,21 @@ class AppState extends ChangeNotifier {
         if (newName != null && newName.isNotEmpty && newName != partnerName) {
           partnerName = newName;
           changed = true;
+        }
+        if (data?['status'] != null && data?['status'] is Map) {
+          final pStatus = data!['status'] as Map;
+          final newEmoji = pStatus['emoji']?.toString();
+          final newText = pStatus['text']?.toString();
+          DateTime? newDate;
+          if (pStatus['updatedAt'] is Timestamp) {
+            newDate = (pStatus['updatedAt'] as Timestamp).toDate();
+          }
+          if (newEmoji != partnerStatusEmoji || newText != partnerStatusText) {
+            partnerStatusEmoji = newEmoji;
+            partnerStatusText = newText;
+            partnerStatusUpdatedAt = newDate;
+            changed = true;
+          }
         }
         if (changed) notifyListeners();
       }
@@ -306,6 +371,47 @@ class AppState extends ChangeNotifier {
           userGameScore = newMyScore as int;
           partnerGameScore = newPartnerScore as int;
           notifyListeners();
+        }
+
+        // Live Status sync from couple document for current user
+        if (currentUid != null && data['status_$currentUid'] != null && data['status_$currentUid'] is Map) {
+          final sMap = data['status_$currentUid'] as Map;
+          final newEmoji = sMap['emoji']?.toString();
+          final newText = sMap['text']?.toString();
+          DateTime? newDate;
+          if (sMap['updatedAt'] is Timestamp) {
+            newDate = (sMap['updatedAt'] as Timestamp).toDate();
+          }
+          if (newEmoji != userStatusEmoji || newText != userStatusText) {
+            userStatusEmoji = newEmoji;
+            userStatusText = newText;
+            userStatusUpdatedAt = newDate;
+            notifyListeners();
+          }
+        }
+
+        // Live Status sync from couple document for partner
+        if (pUid != null && pUid.toString().isNotEmpty) {
+          if (data['status_$pUid'] != null && data['status_$pUid'] is Map) {
+            final pMap = data['status_$pUid'] as Map;
+            final newEmoji = pMap['emoji']?.toString();
+            final newText = pMap['text']?.toString();
+            DateTime? newDate;
+            if (pMap['updatedAt'] is Timestamp) {
+              newDate = (pMap['updatedAt'] as Timestamp).toDate();
+            }
+            if (newEmoji != partnerStatusEmoji || newText != partnerStatusText) {
+              partnerStatusEmoji = newEmoji;
+              partnerStatusText = newText;
+              partnerStatusUpdatedAt = newDate;
+              notifyListeners();
+            }
+          } else if (data['status_$pUid'] == null && (partnerStatusEmoji != null || partnerStatusText != null)) {
+            partnerStatusEmoji = null;
+            partnerStatusText = null;
+            partnerStatusUpdatedAt = null;
+            notifyListeners();
+          }
         }
       }
     });
@@ -704,6 +810,80 @@ class AppState extends ChangeNotifier {
     await FirebaseFirestore.instance.collection('couples').doc(currentCoupleId).update({
       'typing_$currentUid': isTyping,
     });
+  }
+
+  Future<void> updateStatus({required String emoji, required String text}) async {
+    userStatusEmoji = emoji.trim();
+    userStatusText = text.trim();
+    userStatusUpdatedAt = DateTime.now();
+    notifyListeners();
+
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (currentUid != null) {
+        await prefs.setString('user_status_emoji_$currentUid', userStatusEmoji!);
+        await prefs.setString('user_status_text_$currentUid', userStatusText!);
+      }
+
+      final statusPayload = {
+        'emoji': userStatusEmoji,
+        'text': userStatusText,
+        'updatedAt': FieldValue.serverTimestamp(),
+      };
+
+      if (currentCoupleId != null && currentUid != null) {
+        await FirebaseFirestore.instance.collection('couples').doc(currentCoupleId).set({
+          'status_$currentUid': statusPayload,
+        }, SetOptions(merge: true));
+      }
+
+      if (currentUid != null) {
+        await FirebaseFirestore.instance.collection('users').doc(currentUid).set({
+          'status': statusPayload,
+        }, SetOptions(merge: true));
+      }
+
+      if (currentCoupleId != null) {
+        NotificationService.dispatchPushNotification(
+          coupleId: currentCoupleId!,
+          partnerUid: partnerUid,
+          title: '${userName ?? "Your partner"} updated their status',
+          body: '$userStatusEmoji $userStatusText',
+          type: 'status',
+        );
+      }
+    } catch (e) {
+      debugPrint("Error updating status: $e");
+    }
+  }
+
+  Future<void> clearStatus() async {
+    userStatusEmoji = null;
+    userStatusText = null;
+    userStatusUpdatedAt = null;
+    notifyListeners();
+
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (currentUid != null) {
+        await prefs.remove('user_status_emoji_$currentUid');
+        await prefs.remove('user_status_text_$currentUid');
+      }
+
+      if (currentCoupleId != null && currentUid != null) {
+        await FirebaseFirestore.instance.collection('couples').doc(currentCoupleId).set({
+          'status_$currentUid': FieldValue.delete(),
+        }, SetOptions(merge: true));
+      }
+
+      if (currentUid != null) {
+        await FirebaseFirestore.instance.collection('users').doc(currentUid).update({
+          'status': FieldValue.delete(),
+        });
+      }
+    } catch (e) {
+      debugPrint("Error clearing status: $e");
+    }
   }
 
   Future<void> markMessagesAsRead() async {

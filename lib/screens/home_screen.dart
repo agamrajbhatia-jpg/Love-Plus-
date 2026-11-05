@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'settings_screen.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -9,6 +10,7 @@ import 'modes/dates_screen.dart';
 import 'modes/love_memo_shop_screen.dart';
 import 'modes/love_board_screen.dart';
 import 'modes/messenger_hub_screen.dart';
+import 'modes/widgets_hub_screen.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../widgets/dynamic_background.dart';
 import '../widgets/glass_container.dart';
@@ -65,6 +67,7 @@ class _HomeScreenState extends State<HomeScreen> {
     LoveMemoShopScreen(),
     GameZoneScreen(),
     LoveBoardScreen(),
+    WidgetsHubScreen(),
   ];
 
   @override
@@ -319,6 +322,11 @@ class _HomeScreenState extends State<HomeScreen> {
                             icon: const Icon(Icons.favorite, size: 28, color: Colors.white70),
                             activeIcon: _buildGlowingIcon(Icons.favorite),
                             label: 'Love-Board',
+                          ),
+                          BottomNavigationBarItem(
+                            icon: const Icon(CupertinoIcons.square_grid_2x2, size: 26, color: Colors.white70),
+                            activeIcon: _buildGlowingIcon(CupertinoIcons.square_grid_2x2_fill),
+                            label: 'Widgets',
                           ),
                         ],
                       ),

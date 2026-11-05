@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'glass_container.dart';
 
@@ -28,6 +29,7 @@ class GlassNavBar extends StatelessWidget {
             _buildNavItem(3, Icons.shopping_bag_outlined, "Shop"),
             _buildNavItem(4, Icons.pets, "Pet"),
             _buildNavItem(5, Icons.mail, "Letters"),
+            _buildNavItem(6, CupertinoIcons.square_grid_2x2, "Widgets"),
           ],
         ),
       ),
