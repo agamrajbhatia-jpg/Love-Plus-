@@ -153,14 +153,6 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                             context.read<AppState>().setUserName(_nameController.text.trim());
                           }
                         }),
-                        const SizedBox(height: 16),
-                        TextButton(
-                          onPressed: () => context.read<AppState>().enterDemoMode(),
-                          child: Text(
-                            'Skip & Enter Demo Mode',
-                            style: GoogleFonts.poppins(color: Colors.white70, decoration: TextDecoration.underline),
-                          ),
-                        ),
                       ] else if (!_showCodeGeneration && !_showCodeEntry) ...[
                         // Step 2: Choose action
                         Text(
@@ -211,14 +203,6 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                           title: 'I already have a code',
                           icon: '🔗',
                           onTap: () => setState(() => _showCodeEntry = true),
-                        ),
-                        const SizedBox(height: 24),
-                        TextButton(
-                          onPressed: () => context.read<AppState>().enterDemoMode(),
-                          child: Text(
-                            'Skip & Enter Demo Mode',
-                            style: GoogleFonts.poppins(color: Colors.white70, decoration: TextDecoration.underline),
-                          ),
                         ),
                       ] else if (_showCodeGeneration) ...[
                         // Step 3a: Show Code

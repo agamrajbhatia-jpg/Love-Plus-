@@ -14,40 +14,19 @@
       },
       "oauth_client": [
         {
-          "client_id": "446572633895-hebvlgt9sbd1hn6lfr7ovfndd2l1fr6g.apps.googleusercontent.com",
-          "client_type": 3
-        }
-      ],
-      "api_key": [
-        {
-          "current_key": "AIzaSyDAA2sSwxKFTFXfo3p1it95xcrcpehiebg"
-        }
-      ],
-      "services": {
-        "appinvite_service": {
-          "other_platform_oauth_client": [
-            {
-              "client_id": "446572633895-h2to81e75ou6h9hnq914dphuskmkradg.apps.googleusercontent.com",
-              "client_type": 3
-            }
-          ]
-        }
-      }
-    },
-    {
-      "client_info": {
-        "mobilesdk_app_id": "1:446572633895:android:4c64eb2b89f9a98ca99302",
-        "android_client_info": {
-          "package_name": "com.example.couple_app_backup"
-        }
-      },
-      "oauth_client": [
-        {
-          "client_id": "446572633895-icg70dju0rfbuo4p6ivbfuo6q9mkki8m.apps.googleusercontent.com",
+          "client_id": "446572633895-kjen2f27lfhrbonfad9hkuhcadjev8bi.apps.googleusercontent.com",
           "client_type": 1,
           "android_info": {
-            "package_name": "com.example.couple_app_backup",
-            "certificate_hash": "2fa0931f2b394860c534ba7907c5da22b625f601"
+            "package_name": "com.agam.loveplus",
+            "certificate_hash": "615ae4c0c80038058054fba794613eb5d52a019f"
+          }
+        },
+        {
+          "client_id": "446572633895-uploadkeystore.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.agam.loveplus",
+            "certificate_hash": "73380b7c07e92b8ddaa3449a49b2ebb944f300d6"
           }
         },
         {
@@ -66,35 +45,13 @@
             {
               "client_id": "446572633895-h2to81e75ou6h9hnq914dphuskmkradg.apps.googleusercontent.com",
               "client_type": 3
-            }
-          ]
-        }
-      }
-    },
-    {
-      "client_info": {
-        "mobilesdk_app_id": "1:446572633895:android:b34b10cb0ad4fa75a99302",
-        "android_client_info": {
-          "package_name": "loveplus.app"
-        }
-      },
-      "oauth_client": [
-        {
-          "client_id": "446572633895-hebvlgt9sbd1hn6lfr7ovfndd2l1fr6g.apps.googleusercontent.com",
-          "client_type": 3
-        }
-      ],
-      "api_key": [
-        {
-          "current_key": "AIzaSyDAA2sSwxKFTFXfo3p1it95xcrcpehiebg"
-        }
-      ],
-      "services": {
-        "appinvite_service": {
-          "other_platform_oauth_client": [
+            },
             {
-              "client_id": "446572633895-h2to81e75ou6h9hnq914dphuskmkradg.apps.googleusercontent.com",
-              "client_type": 3
+              "client_id": "446572633895-tbmqo8vpaeqom3plf3ljvd3b1jdn9pfi.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.agam.loveplus"
+              }
             }
           ]
         }

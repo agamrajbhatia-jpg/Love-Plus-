@@ -8,8 +8,30 @@ import '../../providers/app_state.dart';
 import 'create_letter_screen.dart';
 import 'love_board_styles.dart';
 
-class LoveBoardScreen extends StatelessWidget {
+class LoveBoardScreen extends StatefulWidget {
   const LoveBoardScreen({super.key});
+
+  @override
+  State<LoveBoardScreen> createState() => _LoveBoardScreenState();
+}
+
+class _LoveBoardScreenState extends State<LoveBoardScreen> {
+  Stream<QuerySnapshot>? _boardStream;
+  String? _cachedCoupleId;
+
+  Stream<QuerySnapshot>? _getBoardStream(String coupleId) {
+    if (coupleId != _cachedCoupleId || _boardStream == null) {
+      _cachedCoupleId = coupleId;
+      _boardStream = FirebaseFirestore.instance
+          .collection('couples')
+          .doc(coupleId)
+          .collection('love_board')
+          .where('timestamp', isGreaterThan: DateTime.now().subtract(const Duration(hours: 24)))
+          .orderBy('timestamp', descending: true)
+          .snapshots();
+    }
+    return _boardStream;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -42,13 +64,7 @@ class LoveBoardScreen extends StatelessWidget {
       body: coupleId == null
           ? const Center(child: CircularProgressIndicator())
           : StreamBuilder<QuerySnapshot>(
-              stream: FirebaseFirestore.instance
-                  .collection('couples')
-                  .doc(coupleId)
-                  .collection('love_board')
-                  .where('timestamp', isGreaterThan: DateTime.now().subtract(const Duration(hours: 24)))
-                  .orderBy('timestamp', descending: true)
-                  .snapshots(),
+              stream: _getBoardStream(coupleId),
               builder: (context, snapshot) {
                 if (snapshot.connectionState == ConnectionState.waiting) {
                   return const Center(child: CircularProgressIndicator());

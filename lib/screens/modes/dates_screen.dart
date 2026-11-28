@@ -51,6 +51,12 @@ class _DatesScreenState extends State<DatesScreen> with TickerProviderStateMixin
   late AnimationController _bounceController;   // Bounce for Birthdays
   late AnimationController _rotateController;   // Rotate for Anniversaries
 
+  // Reactive Firestore Streams & Subscriptions
+  StreamSubscription<DocumentSnapshot>? _milestonesSub;
+  Stream<QuerySnapshot>? _eventsStream;
+  String? _subscribedCoupleId;
+  List<Map<String, dynamic>> _cachedCustomEvents = [];
+
   @override
   void initState() {
     super.initState();
@@ -74,67 +80,104 @@ class _DatesScreenState extends State<DatesScreen> with TickerProviderStateMixin
       duration: const Duration(seconds: 10),
     )..repeat();
 
-    _loadSavedDates();
+    _loadLocalCachedDates();
   }
 
-  Future<void> _loadSavedDates() async {
-    final prefs = await SharedPreferences.getInstance();
-    
-    // Try Firestore first for cross-device sync
-    try {
-      final appState = context.read<AppState>();
-      if (appState.currentCoupleId != null) {
-        final doc = await FirebaseFirestore.instance
-            .collection('couples')
-            .doc(appState.currentCoupleId)
-            .collection('calendar_dates')
-            .doc('milestones')
-            .get();
-        if (doc.exists) {
-          final data = doc.data()!;
-          setState(() {
-            if (data['meetup_date'] != null) _nextMeetupDate = DateTime.parse(data['meetup_date']);
-            if (data['user_bday_${appState.currentUid}'] != null) _userBirthday = DateTime.parse(data['user_bday_${appState.currentUid}']);
-            if (data['rel_start'] != null) {
-              _relationshipStartDate = DateTime.parse(data['rel_start']);
-              _calculateAnniversaries();
-            }
-            if (_nextMeetupDate != null && _relationshipStartDate != null) {
-              _isFirstTime = false;
-              _startCountdown();
-            }
-          });
-          return; // Firestore succeeded, skip SharedPreferences
-        }
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final appState = context.read<AppState>();
+    final coupleId = appState.currentCoupleId;
+    if (coupleId != null && coupleId.isNotEmpty && coupleId != _subscribedCoupleId) {
+      _subscribedCoupleId = coupleId;
+      _attachMilestonesStream(coupleId, appState.currentUid);
+      _initEventsStream(coupleId);
+    }
+  }
+
+  void _attachMilestonesStream(String coupleId, String? currentUid) {
+    _milestonesSub?.cancel();
+    _milestonesSub = FirebaseFirestore.instance
+        .collection('couples')
+        .doc(coupleId)
+        .collection('calendar_dates')
+        .doc('milestones')
+        .snapshots()
+        .listen((doc) {
+      if (!mounted) return;
+      if (doc.exists && doc.data() != null) {
+        final data = doc.data()!;
+        setState(() {
+          if (data['meetup_date'] != null) {
+            _nextMeetupDate = DateTime.tryParse(data['meetup_date'].toString());
+          }
+          if (currentUid != null && data['user_bday_$currentUid'] != null) {
+            _userBirthday = DateTime.tryParse(data['user_bday_$currentUid'].toString());
+          } else if (data['user_bday'] != null) {
+            _userBirthday = DateTime.tryParse(data['user_bday'].toString());
+          }
+          if (data['rel_start'] != null) {
+            _relationshipStartDate = DateTime.tryParse(data['rel_start'].toString());
+            _calculateAnniversaries();
+          }
+          // Mark onboarding completed if any milestone is set
+          if (_nextMeetupDate != null || _relationshipStartDate != null || _userBirthday != null) {
+            _isFirstTime = false;
+            if (_nextMeetupDate != null) _startCountdown();
+          }
+        });
+        _cacheMilestonesToPrefs();
       }
-    } catch (_) {}
-    
-    // Fallback to SharedPreferences
+    }, onError: (e) {
+      debugPrint('Milestones stream error: $e');
+    });
+  }
+
+  void _initEventsStream(String coupleId) {
+    _eventsStream = FirebaseFirestore.instance
+        .collection('couples')
+        .doc(coupleId)
+        .collection('calendar_events')
+        .snapshots();
+  }
+
+  Future<void> _loadLocalCachedDates() async {
+    final prefs = await SharedPreferences.getInstance();
+    final hasCompleted = prefs.getBool('calendar_onboarding_completed') ?? false;
+
+    if (!mounted) return;
     setState(() {
       final meetupStr = prefs.getString('meetup_date');
-      if (meetupStr != null) _nextMeetupDate = DateTime.parse(meetupStr);
-      
+      if (meetupStr != null) _nextMeetupDate = DateTime.tryParse(meetupStr);
+
       final bdayStr = prefs.getString('user_bday');
-      if (bdayStr != null) _userBirthday = DateTime.parse(bdayStr);
-      
+      if (bdayStr != null) _userBirthday = DateTime.tryParse(bdayStr);
+
       final relStr = prefs.getString('rel_start');
       if (relStr != null) {
-        _relationshipStartDate = DateTime.parse(relStr);
+        _relationshipStartDate = DateTime.tryParse(relStr);
         _calculateAnniversaries();
       }
-      
-      if (meetupStr != null && relStr != null) {
+
+      if (_nextMeetupDate != null || _relationshipStartDate != null || _userBirthday != null || hasCompleted) {
         _isFirstTime = false;
-        _startCountdown();
+        if (_nextMeetupDate != null) _startCountdown();
       }
     });
   }
 
+  Future<void> _cacheMilestonesToPrefs() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (_nextMeetupDate != null) await prefs.setString('meetup_date', _nextMeetupDate!.toIso8601String());
+      if (_userBirthday != null) await prefs.setString('user_bday', _userBirthday!.toIso8601String());
+      if (_relationshipStartDate != null) await prefs.setString('rel_start', _relationshipStartDate!.toIso8601String());
+      await prefs.setBool('calendar_onboarding_completed', true);
+    } catch (_) {}
+  }
+
   Future<void> _saveDates() async {
-    final prefs = await SharedPreferences.getInstance();
-    if (_nextMeetupDate != null) await prefs.setString('meetup_date', _nextMeetupDate!.toIso8601String());
-    if (_userBirthday != null) await prefs.setString('user_bday', _userBirthday!.toIso8601String());
-    if (_relationshipStartDate != null) await prefs.setString('rel_start', _relationshipStartDate!.toIso8601String());
+    await _cacheMilestonesToPrefs();
     
     // Sync to Firestore for cross-device visibility
     try {
@@ -152,7 +195,9 @@ class _DatesScreenState extends State<DatesScreen> with TickerProviderStateMixin
             .doc('milestones')
             .set(syncData, SetOptions(merge: true));
       }
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('Error saving calendar dates: $e');
+    }
   }
 
   void _calculateAnniversaries() {
@@ -191,7 +236,9 @@ class _DatesScreenState extends State<DatesScreen> with TickerProviderStateMixin
 
   @override
   void dispose() {
+    _milestonesSub?.cancel();
     _countdownTimer?.cancel();
+    _overlayTimer?.cancel();
     _heartPulseController.dispose();
     _neonRingController.dispose();
     _bounceController.dispose();
@@ -252,6 +299,254 @@ class _DatesScreenState extends State<DatesScreen> with TickerProviderStateMixin
   }
 
   // --- MODAL ACTION HANDLERS ---
+
+  Widget _buildMilestoneTile({
+    required String icon,
+    required String title,
+    required DateTime? date,
+    required VoidCallback onTap,
+  }) {
+    final dateStr = date != null
+        ? '${date.month}/${date.day}/${date.year}'
+        : 'Tap to set date';
+
+    return BouncingButton(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        decoration: BoxDecoration(
+          color: Colors.white.withOpacity(0.08),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(
+            color: date != null ? const Color(0xFFFF4D6D).withOpacity(0.4) : Colors.white12,
+            width: 1.2,
+          ),
+        ),
+        child: Row(
+          children: [
+            Text(icon, style: const TextStyle(fontSize: 24, fontFamilyFallback: ['Apple Color Emoji', 'Noto Color Emoji'])),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: GoogleFonts.poppins(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                      color: Colors.white,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    dateStr,
+                    style: GoogleFonts.poppins(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w500,
+                      color: date != null ? const Color(0xFFFF4D6D) : Colors.white54,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const Icon(Icons.edit_calendar_rounded, color: Colors.white60, size: 20),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _showEditMilestonesSheet() {
+    DateTime? tempMeetup = _nextMeetupDate;
+    DateTime? tempRelStart = _relationshipStartDate;
+    DateTime? tempBday = _userBirthday;
+
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.transparent,
+      isScrollControlled: true,
+      builder: (ctx) {
+        return StatefulBuilder(
+          builder: (context, setModalState) {
+            return Container(
+              decoration: BoxDecoration(
+                color: const Color(0xFF160D24).withOpacity(0.96),
+                borderRadius: const BorderRadius.vertical(top: Radius.circular(32)),
+                border: Border.all(color: const Color(0xFFFF4D6D).withOpacity(0.3), width: 1.5),
+                boxShadow: [
+                  BoxShadow(
+                    color: const Color(0xFFFF4D6D).withOpacity(0.2),
+                    blurRadius: 30,
+                    spreadRadius: 2,
+                  ),
+                ],
+              ),
+              child: ClipRRect(
+                borderRadius: const BorderRadius.vertical(top: Radius.circular(32)),
+                child: BackdropFilter(
+                  filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
+                  child: Padding(
+                    padding: EdgeInsets.only(
+                      left: 24,
+                      right: 24,
+                      top: 24,
+                      bottom: MediaQuery.of(context).viewInsets.bottom + 32,
+                    ),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Center(
+                          child: Container(
+                            width: 44,
+                            height: 4,
+                            decoration: BoxDecoration(
+                              color: Colors.white24,
+                              borderRadius: BorderRadius.circular(2),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 20),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text(
+                              'Edit Milestones ✨',
+                              style: GoogleFonts.poppins(
+                                fontSize: 20,
+                                fontWeight: FontWeight.bold,
+                                color: Colors.white,
+                              ),
+                            ),
+                            IconButton(
+                              icon: const Icon(Icons.close_rounded, color: Colors.white70),
+                              onPressed: () => Navigator.pop(ctx),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          'Update your special dates to sync seamlessly across both partner phones.',
+                          style: GoogleFonts.poppins(fontSize: 13, color: Colors.white60),
+                        ),
+                        const SizedBox(height: 24),
+                        // Meetup Date Row
+                        _buildMilestoneTile(
+                          icon: '✈️',
+                          title: 'Next Meetup Date',
+                          date: tempMeetup,
+                          onTap: () async {
+                            final picked = await showDatePicker(
+                              context: context,
+                              initialDate: tempMeetup ?? DateTime.now().add(const Duration(days: 7)),
+                              firstDate: DateTime.now(),
+                              lastDate: DateTime.now().add(const Duration(days: 365 * 5)),
+                            );
+                            if (picked != null) {
+                              setModalState(() => tempMeetup = picked);
+                            }
+                          },
+                        ),
+                        const SizedBox(height: 12),
+                        // Relationship Start Date Row
+                        _buildMilestoneTile(
+                          icon: '💍',
+                          title: 'Relationship Started (Genesis)',
+                          date: tempRelStart,
+                          onTap: () async {
+                            final picked = await showDatePicker(
+                              context: context,
+                              initialDate: tempRelStart ?? DateTime.now().subtract(const Duration(days: 365)),
+                              firstDate: DateTime.now().subtract(const Duration(days: 365 * 100)),
+                              lastDate: DateTime.now(),
+                            );
+                            if (picked != null) {
+                              setModalState(() => tempRelStart = picked);
+                            }
+                          },
+                        ),
+                        const SizedBox(height: 12),
+                        // User Birthday Row
+                        _buildMilestoneTile(
+                          icon: '🎂',
+                          title: 'Your Birthday',
+                          date: tempBday,
+                          onTap: () async {
+                            final picked = await showDatePicker(
+                              context: context,
+                              initialDate: tempBday ?? DateTime.now().subtract(const Duration(days: 365 * 20)),
+                              firstDate: DateTime.now().subtract(const Duration(days: 365 * 100)),
+                              lastDate: DateTime.now(),
+                            );
+                            if (picked != null) {
+                              setModalState(() => tempBday = picked);
+                            }
+                          },
+                        ),
+                        const SizedBox(height: 28),
+                        // Save Button
+                        BouncingButton(
+                          onTap: () async {
+                            // 1. Optimistic local update
+                            setState(() {
+                              if (tempMeetup != null) _nextMeetupDate = tempMeetup;
+                              if (tempRelStart != null) {
+                                _relationshipStartDate = tempRelStart;
+                                _calculateAnniversaries();
+                              }
+                              if (tempBday != null) _userBirthday = tempBday;
+                              _isFirstTime = false;
+                              if (_nextMeetupDate != null) _startCountdown();
+                            });
+
+                            // 2. Persist to Firestore and SharedPreferences
+                            await _saveDates();
+
+                            // 3. Close bottom sheet cleanly
+                            if (mounted) {
+                              Navigator.pop(ctx);
+                            }
+                          },
+                          child: Container(
+                            width: double.infinity,
+                            padding: const EdgeInsets.symmetric(vertical: 16),
+                            decoration: BoxDecoration(
+                              gradient: const LinearGradient(
+                                colors: [Color(0xFFFF4D6D), Color(0xFFFF7A00)],
+                              ),
+                              borderRadius: BorderRadius.circular(18),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: const Color(0xFFFF4D6D).withOpacity(0.4),
+                                  blurRadius: 16,
+                                  offset: const Offset(0, 6),
+                                ),
+                              ],
+                            ),
+                            child: Center(
+                              child: Text(
+                                'Save Milestones 💕',
+                                style: GoogleFonts.poppins(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.bold,
+                                  color: Colors.white,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
   
   Future<void> _selectMeetupDate() async {
     final DateTime? picked = await showDatePicker(
@@ -333,17 +628,12 @@ class _DatesScreenState extends State<DatesScreen> with TickerProviderStateMixin
                       ),
                       IconButton(
                         icon: const Icon(Icons.edit_calendar, color: Colors.white70),
-                        onPressed: () {
-                          setState(() {
-                            _isFirstTime = true;
-                            _onboardingStep = 1;
-                          });
-                        },
+                        onPressed: _showEditMilestonesSheet,
                       ),
                     ],
                   ),
                   const SizedBox(height: 16),
-                  _buildHeroCountdown(),
+                  RepaintBoundary(child: _buildHeroCountdown()),
                   const SizedBox(height: 40),
                 ] else ...[
                   Row(
@@ -355,18 +645,13 @@ class _DatesScreenState extends State<DatesScreen> with TickerProviderStateMixin
                       ),
                       IconButton(
                         icon: const Icon(Icons.edit_calendar, color: Colors.white70),
-                        onPressed: () {
-                          setState(() {
-                            _isFirstTime = true;
-                            _onboardingStep = 1;
-                          });
-                        },
+                        onPressed: _showEditMilestonesSheet,
                       ),
                     ],
                   ),
                   const SizedBox(height: 40),
                 ],
-                _buildCalendar(),
+                RepaintBoundary(child: _buildCalendar()),
                 const SizedBox(height: 16),
                 _buildSensoryOverlay(),
                 const SizedBox(height: 16),
@@ -771,25 +1056,51 @@ class _DatesScreenState extends State<DatesScreen> with TickerProviderStateMixin
 
   Widget _buildOnboardingOverlay() {
     return Positioned.fill(
-      child: ClipRect(
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
-          child: Container(
-            color: Colors.black.withOpacity(0.4),
-            padding: const EdgeInsets.all(32),
-            child: Center(
-              child: AnimatedSwitcher(
-                duration: const Duration(milliseconds: 600),
-                switchInCurve: Curves.easeOutBack,
-                switchOutCurve: Curves.easeIn,
-                transitionBuilder: (child, animation) {
-                  return FadeTransition(opacity: animation, child: ScaleTransition(scale: animation, child: child));
-                },
-                child: _buildOnboardingStepContent(),
+      child: Stack(
+        children: [
+          Positioned.fill(
+            child: ClipRect(
+              child: BackdropFilter(
+                filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
+                child: Container(
+                  color: Colors.black.withOpacity(0.4),
+                  padding: const EdgeInsets.all(32),
+                  child: Center(
+                    child: AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 600),
+                      switchInCurve: Curves.easeOutBack,
+                      switchOutCurve: Curves.easeIn,
+                      transitionBuilder: (child, animation) {
+                        return FadeTransition(opacity: animation, child: ScaleTransition(scale: animation, child: child));
+                      },
+                      child: _buildOnboardingStepContent(),
+                    ),
+                  ),
+                ),
               ),
             ),
           ),
-        ),
+          Positioned(
+            top: 50,
+            right: 24,
+            child: SafeArea(
+              child: GestureDetector(
+                onTap: () {
+                  setState(() => _isFirstTime = false);
+                  SharedPreferences.getInstance().then((p) => p.setBool('calendar_onboarding_completed', true));
+                },
+                child: Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withOpacity(0.2),
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(Icons.close_rounded, color: Colors.white, size: 24),
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -910,63 +1221,88 @@ class _DatesScreenState extends State<DatesScreen> with TickerProviderStateMixin
     final coupleId = appState.currentCoupleId;
     if (coupleId == null) return const SizedBox.shrink();
 
-    return StreamBuilder<QuerySnapshot>(
-      stream: FirebaseFirestore.instance.collection('couples').doc(coupleId).collection('calendar_events').snapshots(),
-      builder: (context, snapshot) {
-        final now = DateTime.now();
-        final today = DateTime(now.year, now.month, now.day);
-        List<Map<String, dynamic>> events = [];
+    final stream = _eventsStream ??
+        FirebaseFirestore.instance
+            .collection('couples')
+            .doc(coupleId)
+            .collection('calendar_events')
+            .snapshots();
 
-        if (_nextMeetupDate != null && !_nextMeetupDate!.isBefore(today)) {
-          events.add({'title': 'Next Meetup ❤️', 'date': _nextMeetupDate!, 'color': const Color(0xFFFF4D6D)});
-        }
-        if (_userBirthday != null) {
-          DateTime nextUserBday = DateTime(today.year, _userBirthday!.month, _userBirthday!.day);
-          if (nextUserBday.isBefore(today)) nextUserBday = DateTime(today.year + 1, _userBirthday!.month, _userBirthday!.day);
-          events.add({'title': 'Your Birthday 🎂', 'date': nextUserBday, 'color': const Color(0xFFFF4D6D)});
-        }
-        DateTime nextPartnerBday = DateTime(today.year, _partnerBirthday.month, _partnerBirthday.day);
-        if (nextPartnerBday.isBefore(today)) nextPartnerBday = DateTime(today.year + 1, _partnerBirthday.month, _partnerBirthday.day);
-        events.add({'title': 'Partner\'s Birthday 🎂', 'date': nextPartnerBday, 'color': const Color(0xFFFF4D6D)});
+    return RepaintBoundary(
+      child: StreamBuilder<QuerySnapshot>(
+        stream: stream,
+        builder: (context, snapshot) {
+          final now = DateTime.now();
+          final today = DateTime(now.year, now.month, now.day);
+          List<Map<String, dynamic>> events = [];
 
-        if (_relationshipStartDate != null) {
-          for (var ann in _anniversaries) {
-            if (!ann.isBefore(today)) {
-              int intervalMonths = (ann.year - _relationshipStartDate!.year) * 12 + (ann.month - _relationshipStartDate!.month);
-              double years = intervalMonths / 12.0;
-              String labelText = (years % 1 == 0) ? '${years.toInt()} Year Anniversary 💍' : '${years.toStringAsFixed(1)} Year Anniversary 💍';
-              events.add({'title': labelText, 'date': ann, 'color': const Color(0xFFFFD700)});
-            }
+          if (_nextMeetupDate != null && !_nextMeetupDate!.isBefore(today)) {
+            events.add({'title': 'Next Meetup ❤️', 'date': _nextMeetupDate!, 'color': const Color(0xFFFF4D6D)});
           }
-        }
+          if (_userBirthday != null) {
+            DateTime nextUserBday = DateTime(today.year, _userBirthday!.month, _userBirthday!.day);
+            if (nextUserBday.isBefore(today)) nextUserBday = DateTime(today.year + 1, _userBirthday!.month, _userBirthday!.day);
+            events.add({'title': 'Your Birthday 🎂', 'date': nextUserBday, 'color': const Color(0xFFFF4D6D)});
+          }
+          DateTime nextPartnerBday = DateTime(today.year, _partnerBirthday.month, _partnerBirthday.day);
+          if (nextPartnerBday.isBefore(today)) nextPartnerBday = DateTime(today.year + 1, _partnerBirthday.month, _partnerBirthday.day);
+          events.add({'title': 'Partner\'s Birthday 🎂', 'date': nextPartnerBday, 'color': const Color(0xFFFF4D6D)});
 
-        if (snapshot.hasData) {
-          for (var doc in snapshot.data!.docs) {
-            final data = doc.data() as Map<String, dynamic>;
-            if (data['date'] != null) {
-              final date = (data['date'] as Timestamp).toDate();
-              if (!date.isBefore(today)) {
-                events.add({'title': data['title'] ?? 'Event', 'date': date, 'color': const Color(0xFF4A90E2)});
+          if (_relationshipStartDate != null) {
+            for (var ann in _anniversaries) {
+              if (!ann.isBefore(today)) {
+                int intervalMonths = (ann.year - _relationshipStartDate!.year) * 12 + (ann.month - _relationshipStartDate!.month);
+                double years = intervalMonths / 12.0;
+                String labelText = (years % 1 == 0) ? '${years.toInt()} Year Anniversary 💍' : '${years.toStringAsFixed(1)} Year Anniversary 💍';
+                events.add({'title': labelText, 'date': ann, 'color': const Color(0xFFFFD700)});
               }
             }
           }
-        }
 
-        events.sort((a, b) => (a['date'] as DateTime).compareTo(b['date'] as DateTime));
-        final limitedEvents = events.take(5).toList();
+          if (snapshot.hasData && snapshot.data != null) {
+            _cachedCustomEvents = [];
+            for (var doc in snapshot.data!.docs) {
+              final data = doc.data() as Map<String, dynamic>;
+              if (data['date'] != null) {
+                final date = (data['date'] as Timestamp).toDate();
+                if (!date.isBefore(today)) {
+                  _cachedCustomEvents.add({'title': data['title'] ?? 'Event', 'date': date, 'color': const Color(0xFF4A90E2)});
+                }
+              }
+            }
+          }
 
-        return Column(
-          children: limitedEvents.map((e) {
-            final date = e['date'] as DateTime;
-            final diff = date.difference(today).inDays;
-            String dateStr = diff == 0 ? 'Today!' : diff == 1 ? 'Tomorrow' : 'In $diff Days - ${date.month}/${date.day}';
+          // Use freshly received events or cached events for zero blank-screen flash during waiting
+          events.addAll(_cachedCustomEvents);
+
+          events.sort((a, b) => (a['date'] as DateTime).compareTo(b['date'] as DateTime));
+          final limitedEvents = events.take(5).toList();
+
+          if (limitedEvents.isEmpty) {
             return Padding(
-              padding: const EdgeInsets.only(bottom: 20.0),
-              child: _buildEventCard(e['title'], dateStr, e['color'], () => _checkAndTriggerSensoryEvent(date)),
+              padding: const EdgeInsets.symmetric(vertical: 20),
+              child: Center(
+                child: Text(
+                  'No upcoming moments yet. Tap + to add an event!',
+                  style: GoogleFonts.poppins(color: Colors.white54, fontSize: 13),
+                ),
+              ),
             );
-          }).toList(),
-        );
-      },
+          }
+
+          return Column(
+            children: limitedEvents.map((e) {
+              final date = e['date'] as DateTime;
+              final diff = date.difference(today).inDays;
+              String dateStr = diff == 0 ? 'Today!' : diff == 1 ? 'Tomorrow' : 'In $diff Days - ${date.month}/${date.day}';
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 20.0),
+                child: _buildEventCard(e['title'], dateStr, e['color'], () => _checkAndTriggerSensoryEvent(date)),
+              );
+            }).toList(),
+          );
+        },
+      ),
     );
   }
 
@@ -1028,7 +1364,10 @@ class _DatesScreenState extends State<DatesScreen> with TickerProviderStateMixin
                 ElevatedButton(
                   style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFFF4D6D)),
                   onPressed: () async {
-                    if (titleController.text.trim().isEmpty) return;
+                    final title = titleController.text.trim();
+                    if (title.isEmpty) return;
+                    final targetDate = selectedDate ?? DateTime.now();
+                    Navigator.pop(ctx);
                     final appState = context.read<AppState>();
                     if (appState.currentCoupleId != null) {
                       await FirebaseFirestore.instance
@@ -1036,12 +1375,11 @@ class _DatesScreenState extends State<DatesScreen> with TickerProviderStateMixin
                           .doc(appState.currentCoupleId)
                           .collection('calendar_events')
                           .add({
-                        'title': titleController.text.trim(),
-                        'date': Timestamp.fromDate(selectedDate!),
+                        'title': title,
+                        'date': Timestamp.fromDate(targetDate),
                         'createdAt': FieldValue.serverTimestamp(),
                       });
                     }
-                    Navigator.pop(ctx);
                   },
                   child: const Text('Add Event', style: TextStyle(color: Colors.white)),
                 ),

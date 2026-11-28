@@ -15,7 +15,9 @@ import 'package:in_app_purchase/in_app_purchase.dart';
 import '../providers/app_state.dart';
 import '../main.dart';
 import '../widgets/feature_walkthrough_modal.dart';
+import '../widgets/whats_new_dialog.dart';
 import '../widgets/love_plus_paywall_modal.dart';
+import '../services/ad_service.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -85,12 +87,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
         return;
       }
 
-      const Set<String> kIds = <String>{'loveplus_premium_monthly'};
+      const Set<String> kIds = <String>{'loveplus_premium_monthly', 'loveplus_premium_annual'};
       final ProductDetailsResponse response = await _inAppPurchase.queryProductDetails(kIds).timeout(
         const Duration(seconds: 8),
         onTimeout: () => ProductDetailsResponse(
           productDetails: [],
-          notFoundIDs: ['loveplus_premium_monthly'],
+          notFoundIDs: ['loveplus_premium_monthly', 'loveplus_premium_annual'],
           error: null,
         ),
       );
@@ -138,7 +140,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
           if (user != null) {
             await FirebaseFirestore.instance.collection('users').doc(user.uid).update({
               'isPremium': true,
+              'hasPurchasedIap': true,
             });
+            final prefs = await SharedPreferences.getInstance();
+            await prefs.setBool('is_premium_user', true);
+            AdService.isUserPremium = true;
             if (mounted) {
               setState(() {
                 _isPremium = true;
@@ -157,64 +163,127 @@ class _SettingsScreenState extends State<SettingsScreen> {
     }
   }
 
-  Future<void> _buyMonthlyDirectly() async {
-    if (_isPurchasing) return;
-    setState(() => _isPurchasing = true);
-
-    try {
-      final isAvailable = await _inAppPurchase.isAvailable().timeout(
-        const Duration(seconds: 6),
-        onTimeout: () => false,
-      );
-
-      if (!isAvailable) {
-        if (mounted) {
-          setState(() => _isPurchasing = false);
-          _openPaywall();
-        }
-        return;
-      }
-
-      ProductDetails? product = _monthlyProduct;
-      if (product == null) {
-        final resp = await _inAppPurchase.queryProductDetails({'loveplus_premium_monthly'}).timeout(
-          const Duration(seconds: 8),
-          onTimeout: () => ProductDetailsResponse(productDetails: [], notFoundIDs: []),
-        );
-        if (resp.productDetails.isNotEmpty) {
-          product = resp.productDetails.first;
-          _monthlyProduct = product;
-        }
-      }
-
-      if (product != null) {
-        final purchaseParam = PurchaseParam(productDetails: product);
-        await _inAppPurchase.buyNonConsumable(purchaseParam: purchaseParam);
-        // Automatic fallback timeout if the billing dialog is dismissed or does not trigger a stream event
-        Timer(const Duration(seconds: 18), () {
-          if (mounted && _isPurchasing) {
-            setState(() => _isPurchasing = false);
-          }
-        });
-      } else {
-        if (mounted) {
-          setState(() => _isPurchasing = false);
-          _openPaywall();
-        }
-      }
-    } catch (e) {
-      debugPrint("Direct buy exception: $e");
-      if (mounted) {
-        setState(() => _isPurchasing = false);
-        _openPaywall();
-      }
-    }
-  }
-
+  // ignore: unused_element
   void _openPaywall() {
-    LovePlusPaywallModal.show(context).then((_) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (context) => const LovePlusPremiumScreen()),
+    ).then((_) {
       _loadUserData();
     });
+  }
+
+  /// Premium is intentionally locked ("Coming Soon"). No billing flow is started.
+  void _showPremiumComingSoon() {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.transparent,
+      barrierColor: Colors.black.withOpacity(0.55),
+      builder: (sheetContext) {
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(28),
+              child: BackdropFilter(
+                filter: ui.ImageFilter.blur(sigmaX: 22, sigmaY: 22),
+                child: Container(
+                  padding: const EdgeInsets.fromLTRB(24, 14, 24, 24),
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [
+                        const Color(0xFF221133).withOpacity(0.88),
+                        const Color(0xFF140A1E).withOpacity(0.84),
+                      ],
+                    ),
+                    borderRadius: BorderRadius.circular(28),
+                    border: Border.all(color: const Color(0x59FFB6D9), width: 1),
+                    boxShadow: [
+                      BoxShadow(
+                        color: const Color(0xFFFF85B3).withOpacity(0.22),
+                        blurRadius: 24,
+                      ),
+                    ],
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        width: 38,
+                        height: 4,
+                        decoration: BoxDecoration(
+                          color: Colors.white24,
+                          borderRadius: BorderRadius.circular(2),
+                        ),
+                      ),
+                      const SizedBox(height: 20),
+                      Container(
+                        width: 56,
+                        height: 56,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: const Color(0x2BFFB6D9),
+                          border: Border.all(color: const Color(0x66FFB6D9), width: 1.2),
+                        ),
+                        child: const Icon(Icons.lock_outline_rounded, color: Color(0xFFFFB6D9), size: 26),
+                      ),
+                      const SizedBox(height: 16),
+                      Text(
+                        'Love Plus Premium',
+                        style: GoogleFonts.poppins(
+                          color: Colors.white,
+                          fontSize: 19,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        'Love Plus Premium is coming soon. Enjoy full access for free in the meantime!',
+                        textAlign: TextAlign.center,
+                        style: GoogleFonts.poppins(
+                          color: Colors.white70,
+                          fontSize: 13.5,
+                          height: 1.45,
+                        ),
+                      ),
+                      const SizedBox(height: 22),
+                      SizedBox(
+                        width: double.infinity,
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            gradient: const LinearGradient(
+                              colors: [Color(0xFFFF2A6D), Color(0xFFC026D3)],
+                            ),
+                            borderRadius: BorderRadius.circular(16),
+                          ),
+                          child: TextButton(
+                            onPressed: () => Navigator.of(sheetContext).pop(),
+                            style: TextButton.styleFrom(
+                              padding: const EdgeInsets.symmetric(vertical: 14),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                            ),
+                            child: Text(
+                              'Sounds good 💕',
+                              style: GoogleFonts.poppins(
+                                color: Colors.white,
+                                fontWeight: FontWeight.bold,
+                                fontSize: 14,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+    );
   }
 
   void _showEditPartnerNicknameDialog(BuildContext context, AppState appState) {
@@ -401,6 +470,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         } else {
           _isPremium = hasPurchasedIap;
         }
+        AdService.isUserPremium = _isPremium;
         _photoUrl = data['photoUrl'] ?? '';
       }
       if (mounted) setState(() {});
@@ -656,6 +726,38 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             ),
                           ),
                         ),
+                        const SizedBox(height: 10),
+                        // What's New Button
+                        GestureDetector(
+                          onTap: () {
+                            Navigator.pop(ctx);
+                            WhatsNewDialog.show(context);
+                          },
+                          child: Container(
+                            width: double.infinity,
+                            padding: const EdgeInsets.symmetric(vertical: 14),
+                            decoration: BoxDecoration(
+                              color: const Color(0x1AFFB6D9),
+                              borderRadius: BorderRadius.circular(16),
+                              border: Border.all(color: const Color(0x55FFB6D9), width: 1),
+                            ),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                const Icon(Icons.auto_awesome_rounded, color: Color(0xFFFFB6D9), size: 18),
+                                const SizedBox(width: 8),
+                                Text(
+                                  "See What's New",
+                                  style: GoogleFonts.poppins(
+                                    color: Colors.white,
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 14,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
                       ],
                     ),
                   ),
@@ -781,21 +883,21 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           const SizedBox(height: 10),
                           _isPremium
                               ? Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
                                   decoration: BoxDecoration(
-                                    color: const Color(0xFFFFD700).withOpacity(0.15),
+                                    color: const Color(0xFFFF2A6D).withOpacity(0.15),
                                     borderRadius: BorderRadius.circular(20),
-                                    border: Border.all(color: const Color(0xFFFFD700).withOpacity(0.4)),
+                                    border: Border.all(color: const Color(0xFFFF2A6D).withOpacity(0.4)),
                                   ),
                                   child: Row(
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
-                                      const Text('👑', style: TextStyle(fontSize: 14)),
+                                      const Text('✨', style: TextStyle(fontSize: 13)),
                                       const SizedBox(width: 6),
                                       Text(
                                         'Premium Member',
                                         style: GoogleFonts.poppins(
-                                          color: const Color(0xFFFFD700),
+                                          color: const Color(0xFFFF4D8D),
                                           fontWeight: FontWeight.bold,
                                           fontSize: 13,
                                         ),
@@ -824,156 +926,156 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     ),
                     const SizedBox(height: 24),
 
-                    // Premium Card with Dynamic Localized Price
+                    // Premium Card with Light-Pink Glassmorphic Look (Zero Yellow)
                     if (!_isPremium) ...[
-                      GestureDetector(
-                        onTap: _openPaywall,
-                        child: Container(
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(22),
-                            gradient: const LinearGradient(
-                              colors: [
-                                Color(0xFFFFD700),
-                                Color(0xFFFF2A6D),
-                                Color(0xFFFF7597),
-                                Color(0xFFB8860B),
-                              ],
-                              stops: [0.0, 0.35, 0.70, 1.0],
-                              begin: Alignment.topLeft,
-                              end: Alignment.bottomRight,
-                            ),
-                            boxShadow: [
-                              BoxShadow(
-                                color: const Color(0xFFFFD700).withOpacity(0.18),
-                                blurRadius: 18,
-                                offset: const Offset(0, 4),
-                              ),
-                              BoxShadow(
-                                color: const Color(0xFFFF2A6D).withOpacity(0.15),
-                                blurRadius: 16,
-                                offset: const Offset(0, 2),
-                              ),
-                            ],
-                          ),
-                          padding: const EdgeInsets.all(1.2),
-                          child: ClipRRect(
-                            borderRadius: BorderRadius.circular(20.8),
-                            child: BackdropFilter(
-                              filter: ui.ImageFilter.blur(sigmaX: 16, sigmaY: 16),
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFF140E22).withOpacity(0.85),
-                                  borderRadius: BorderRadius.circular(20.8),
+                      Opacity(opacity: 0.75, child: GestureDetector(
+                        onTap: _showPremiumComingSoon,
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(22),
+                          child: BackdropFilter(
+                            filter: ui.ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
+                              decoration: BoxDecoration(
+                                gradient: LinearGradient(
+                                  begin: Alignment.topLeft,
+                                  end: Alignment.bottomRight,
+                                  colors: [
+                                    const Color(0xFF221133).withOpacity(0.80),
+                                    const Color(0xFF140A1E).withOpacity(0.74),
+                                  ],
                                 ),
-                                child: Row(
-                                  children: [
-                                    // Hero Visual: Official transparent PNG app logo in glowing golden radial circle
-                                    Container(
-                                      width: 48,
-                                      height: 48,
-                                      decoration: BoxDecoration(
-                                        shape: BoxShape.circle,
-                                        gradient: const RadialGradient(
-                                          colors: [Color(0xFFFFD700), Color(0xFFB8860B)],
-                                        ),
-                                        boxShadow: [
-                                          BoxShadow(
-                                            color: const Color(0xFFFFD700).withOpacity(0.35),
-                                            blurRadius: 12,
-                                          ),
-                                        ],
+                                borderRadius: BorderRadius.circular(22),
+                                border: Border.all(
+                                  color: const Color(0x59FFB6D9), // 1px luminous light-pink border
+                                  width: 1.0,
+                                ),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: const Color(0xFFFF85B3).withOpacity(0.20),
+                                    blurRadius: 20,
+                                    offset: const Offset(0, 5),
+                                  ),
+                                  BoxShadow(
+                                    color: Colors.black.withOpacity(0.30),
+                                    blurRadius: 14,
+                                    offset: const Offset(0, 3),
+                                  ),
+                                ],
+                              ),
+                              child: Row(
+                                children: [
+                                  // Hero Visual: Crisp glass icon badge with soft light-pink tint
+                                  Container(
+                                    width: 48,
+                                    height: 48,
+                                    decoration: BoxDecoration(
+                                      borderRadius: BorderRadius.circular(16),
+                                      color: const Color(0x2BFFB6D9),
+                                      border: Border.all(
+                                        color: const Color(0x66FFB6D9),
+                                        width: 1.2,
                                       ),
-                                      child: Center(
-                                        child: ClipOval(
-                                          child: Image.asset(
-                                            'assets/images/app_logo.png',
-                                            width: 30,
-                                            height: 30,
-                                            fit: BoxFit.contain,
-                                            errorBuilder: (context, error, stackTrace) => Image.asset(
-                                              'assets/logo.png',
-                                              width: 30,
-                                              height: 30,
-                                              fit: BoxFit.contain,
-                                            ),
-                                          ),
+                                      boxShadow: [
+                                        BoxShadow(
+                                          color: const Color(0xFFFF85B3).withOpacity(0.30),
+                                          blurRadius: 14,
+                                        ),
+                                      ],
+                                    ),
+                                    child: Center(
+                                      child: ClipRRect(
+                                        borderRadius: BorderRadius.circular(10),
+                                        child: Image.asset(
+                                          'assets/logo.png',
+                                          width: 28,
+                                          height: 28,
+                                          fit: BoxFit.contain,
                                         ),
                                       ),
                                     ),
-                                    const SizedBox(width: 14),
-                                    // Center: Crisp bold title & clean subtitle
-                                    Expanded(
-                                      child: Column(
-                                        crossAxisAlignment: CrossAxisAlignment.start,
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          Text(
-                                            'Love Plus Premium',
-                                            style: GoogleFonts.poppins(
-                                              color: Colors.white,
-                                              fontSize: 17,
-                                              fontWeight: FontWeight.bold,
-                                              letterSpacing: -0.2,
+                                  ),
+                                  const SizedBox(width: 14),
+                                  // Center: Crisp bold title & clear subtitle
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Wrap(
+                                          crossAxisAlignment: WrapCrossAlignment.center,
+                                          spacing: 8,
+                                          runSpacing: 4,
+                                          children: [
+                                            Text(
+                                              'Love Plus Premium',
+                                              style: GoogleFonts.poppins(
+                                                color: Colors.white,
+                                                fontSize: 16,
+                                                fontWeight: FontWeight.bold,
+                                                letterSpacing: -0.2,
+                                              ),
                                             ),
-                                          ),
-                                          const SizedBox(height: 2),
-                                          Text(
-                                            'Unlimited AI memos, live widgets & couple games',
-                                            style: GoogleFonts.poppins(
-                                              color: Colors.white70,
-                                              fontSize: 12.5,
-                                              height: 1.25,
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                    const SizedBox(width: 10),
-                                    // Right: Refined glowing golden gradient price pill
-                                    GestureDetector(
-                                      onTap: _buyMonthlyDirectly,
-                                      child: Container(
-                                        padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 7.5),
-                                        decoration: BoxDecoration(
-                                          gradient: const LinearGradient(
-                                            colors: [Color(0xFFFFD700), Color(0xFFFFA500)],
-                                            begin: Alignment.topLeft,
-                                            end: Alignment.bottomRight,
-                                          ),
-                                          borderRadius: BorderRadius.circular(20),
-                                          boxShadow: [
-                                            BoxShadow(
-                                              color: const Color(0xFFFFD700).withOpacity(0.40),
-                                              blurRadius: 10,
-                                              spreadRadius: 0.5,
+                                            Container(
+                                              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+                                              decoration: BoxDecoration(
+                                                color: const Color(0x26FFB6D9),
+                                                borderRadius: BorderRadius.circular(20),
+                                                border: Border.all(color: const Color(0x55FFB6D9), width: 1),
+                                              ),
+                                              child: Row(
+                                                mainAxisSize: MainAxisSize.min,
+                                                children: [
+                                                  const Icon(Icons.lock_outline_rounded, color: Color(0xFFFFB6D9), size: 11),
+                                                  const SizedBox(width: 4),
+                                                  Text(
+                                                    'Coming Soon',
+                                                    style: GoogleFonts.poppins(
+                                                      color: const Color(0xFFFFD6E8),
+                                                      fontSize: 10,
+                                                      fontWeight: FontWeight.w600,
+                                                      letterSpacing: 0.3,
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
                                             ),
                                           ],
                                         ),
-                                        child: _isPurchasing
-                                            ? const SizedBox(
-                                                width: 16,
-                                                height: 16,
-                                                child: CircularProgressIndicator(color: Color(0xFF1A1202), strokeWidth: 2),
-                                              )
-                                            : Text(
-                                                _localizedPrice.contains('/mo') ? _localizedPrice : '$_localizedPrice/mo',
-                                                style: GoogleFonts.poppins(
-                                                  color: const Color(0xFF1A1202),
-                                                  fontWeight: FontWeight.bold,
-                                                  fontSize: 12.5,
-                                                  letterSpacing: 0.2,
-                                                ),
-                                              ),
-                                      ),
+                                        const SizedBox(height: 2),
+                                        Text(
+                                          'Unlock unlimited AI, zero game cooldowns & fewer ads',
+                                          style: GoogleFonts.poppins(
+                                            color: Colors.white70,
+                                            fontSize: 11.5,
+                                            height: 1.3,
+                                          ),
+                                        ),
+                                      ],
                                     ),
-                                  ],
-                                ),
+                                  ),
+                                  const SizedBox(width: 10),
+                                  // Right: Subtle chevron/pill button that navigates smoothly
+                                  Container(
+                                    width: 34,
+                                    height: 34,
+                                    decoration: BoxDecoration(
+                                      shape: BoxShape.circle,
+                                      color: const Color(0x1FFFFFFF),
+                                      border: Border.all(color: const Color(0x44FFB6D9), width: 1),
+                                    ),
+                                    child: const Icon(
+                                      Icons.lock_outline_rounded,
+                                      color: Color(0xFFFFB6D9),
+                                      size: 17,
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
                           ),
                         ),
-                      ),
+                      )),
                       const SizedBox(height: 24),
                     ],
 
@@ -1136,6 +1238,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         ),
                       ),
                     ),
+                    const SizedBox(height: 20),
+                    const Center(child: LovePlusBannerAdWidget()),
                     const SizedBox(height: 30),
                   ],
                 ),

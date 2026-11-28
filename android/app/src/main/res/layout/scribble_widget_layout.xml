@@ -1,0 +1,95 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/bg_scribble_purple_glass"
+    android:padding="0dp">
+
+    <!-- 1. Background Breathing Purplish Glowing Border Flipper using pure ImageView tags -->
+    <ViewFlipper
+        android:id="@+id/scribble_glow_flipper"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:autoStart="true"
+        android:flipInterval="1400"
+        android:inAnimation="@android:anim/fade_in"
+        android:outAnimation="@android:anim/fade_out">
+
+        <ImageView
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:contentDescription="Scribble Glow 1"
+            android:scaleType="fitXY"
+            android:src="@drawable/bg_scribble_glow_1" />
+
+        <ImageView
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:contentDescription="Scribble Glow 2"
+            android:scaleType="fitXY"
+            android:src="@drawable/bg_scribble_glow_2" />
+    </ViewFlipper>
+
+    <!-- 2. Full-Bleed Partner Scribble Canvas filling 100% of the card -->
+    <ImageView
+        android:id="@+id/iv_scribble_canvas"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:adjustViewBounds="true"
+        android:contentDescription="Partner Scribble Canvas"
+        android:padding="0dp"
+        android:scaleType="fitXY"
+        android:visibility="gone" />
+
+    <!-- 3. Empty State Container centered with modern refined intertwined hearts & "Scribble?" -->
+    <LinearLayout
+        android:id="@+id/ll_scribble_empty"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:gravity="center"
+        android:orientation="vertical"
+        android:padding="12dp"
+        android:visibility="visible">
+
+        <ImageView
+            android:id="@+id/iv_scribble_heart"
+            android:layout_width="44dp"
+            android:layout_height="44dp"
+            android:contentDescription="Modern Intertwined Hearts"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_heart_beat_small" />
+
+        <TextView
+            android:id="@+id/tv_scribble_empty_title"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:fontFamily="sans-serif-medium"
+            android:gravity="center"
+            android:maxLines="1"
+            android:singleLine="true"
+            android:text="Scribble?"
+            android:textColor="#D9FFE5EC"
+            android:textSize="14sp" />
+    </LinearLayout>
+
+    <!-- 4. Subtle Frosted-Glass "LovePlus" Corner Watermark -->
+    <TextView
+        android:id="@+id/tv_scribble_watermark"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom|end"
+        android:layout_marginBottom="11dp"
+        android:layout_marginEnd="14dp"
+        android:fontFamily="sans-serif-medium"
+        android:letterSpacing="0.06"
+        android:shadowColor="#33000000"
+        android:shadowDx="0"
+        android:shadowDy="1"
+        android:shadowRadius="2"
+        android:text="LovePlus"
+        android:textColor="#4DFFE5EC"
+        android:textSize="9.5sp" />
+
+</FrameLayout>

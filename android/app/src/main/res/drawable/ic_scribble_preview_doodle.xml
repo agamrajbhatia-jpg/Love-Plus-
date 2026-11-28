@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="84dp"
+    android:height="84dp"
+    android:viewportWidth="84"
+    android:viewportHeight="84">
+
+    <!-- Soft neon-pink outer glow -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#38FF4D8D"
+        android:strokeWidth="7"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M42,67 C24,54 14,41 14,28 C14,18 22,12 31,12 C36.5,12 40.5,15.5 42,19.5 C43.5,15.5 47.5,12 53,12 C62,12 70,18 70,28 C70,41 60,54 42,67 Z" />
+
+    <!-- Main hand-drawn neon-pink heart doodle stroke -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFF5C9E"
+        android:strokeWidth="3.2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M42,67 C24,54 14,41 14,28 C14,18 22,12 31,12 C36.5,12 40.5,15.5 42,19.5 C43.5,15.5 47.5,12 53,12 C62,12 70,18 70,28 C70,41 60,54 42,67 Z" />
+
+    <!-- Subtle inner highlight sparkle -->
+    <path
+        android:fillColor="#FFFFB3C6"
+        android:pathData="M64,14 L65.5,18 L69.5,19.5 L65.5,21 L64,25 L62.5,21 L58.5,19.5 L62.5,18 Z" />
+</vector>

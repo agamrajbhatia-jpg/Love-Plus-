@@ -15,6 +15,9 @@
         
         <meta-data android:name="com.google.android.geo.API_KEY" android:value="AIzaSyAaOOqMc-olUujNMiZqCXeLlE6GX8ovfhk"/>
         <meta-data
+            android:name="com.google.android.gms.ads.APPLICATION_ID"
+            android:value="ca-app-pub-6648975790026244~9394369089"/>
+        <meta-data
             android:name="com.google.firebase.messaging.default_notification_channel_id"
             android:value="loveplus_high_importance_channel" />
         <meta-data
@@ -48,6 +51,32 @@
             android:name="com.yalantis.ucrop.UCropActivity"
             android:screenOrientation="portrait"
             android:theme="@style/Theme.AppCompat.Light.NoActionBar"/>
+
+        <!-- Love Plus Status & Distance Home Widget -->
+        <receiver
+            android:name=".StatusWidgetProvider"
+            android:label="Love Plus Status"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/status_widget_info" />
+        </receiver>
+
+        <!-- Love Plus Scribble Home Widget -->
+        <receiver
+            android:name=".ScribbleWidgetProvider"
+            android:label="Love Plus Scribble"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/scribble_widget_info" />
+        </receiver>
 
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->

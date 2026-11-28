@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- 1. Intensified Radiant Neon-Orchid Aura Ring -->
+    <item>
+        <shape android:shape="rectangle">
+            <corners android:radius="28dp" />
+            <solid android:color="#599D4EDD" />
+        </shape>
+    </item>
+
+    <!-- 2. Frosted Rose-Plum Glass with Brighter 1.8dp border -->
+    <item
+        android:bottom="1.5dp"
+        android:left="1.5dp"
+        android:right="1.5dp"
+        android:top="1.5dp">
+        <shape android:shape="rectangle">
+            <corners android:radius="26dp" />
+            <solid android:color="#D91C091E" />
+            <stroke
+                android:width="1.8dp"
+                android:color="#E6F3C4FB" />
+        </shape>
+    </item>
+</layer-list>

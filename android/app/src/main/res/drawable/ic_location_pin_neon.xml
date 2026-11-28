@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="12dp"
+    android:height="12dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+
+    <!-- Outer Cyan Glow Halo -->
+    <path
+        android:fillColor="#3800E5FF"
+        android:pathData="M12,2 C7.58,2 4,5.58 4,10 C4,15.5 12,22 12,22 C12,22 20,15.5 20,10 C20,5.58 16.42,2 12,2 Z" />
+
+    <!-- Crisp Neon Cyan Location Pin -->
+    <path
+        android:fillColor="#FF00E5FF"
+        android:pathData="M12,3.2 C8.24,3.2 5.2,6.24 5.2,10 C5.2,14.5 12,20.3 12,20.3 C12,20.3 18.8,14.5 18.8,10 C18.8,6.24 15.76,3.2 12,3.2 Z M12,12.5 C10.62,12.5 9.5,11.38 9.5,10 C9.5,8.62 10.62,7.5 12,7.5 C13.38,7.5 14.5,8.62 14.5,10 C14.5,11.38 13.38,12.5 12,12.5 Z" />
+</vector>

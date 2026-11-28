@@ -1,7 +1,7 @@
 name: couple_app
 description: "A new Flutter project."
 publish_to: 'none'
-version: 1.0.2+11
+version: 1.0.7+17
 
 environment:
   sdk: ^3.4.0
@@ -12,7 +12,9 @@ dependencies:
     sdk: flutter
   cupertino_icons: ^1.0.8
   in_app_purchase: ^3.2.0
-  google_fonts: ^6.3.2
+  in_app_purchase_android: ^0.4.0
+  google_fonts: ">=6.0.0 <6.3.1"
+  home_widget: ^0.7.0
   provider: ^6.1.2
   intl: ">=0.19.0 <0.21.0"
   table_calendar: ^3.1.2
@@ -49,10 +51,10 @@ dependencies:
   flutter_timezone: ^4.1.1
   purchases_flutter: ^10.10.1
   confetti: ^0.8.0
+  google_mobile_ads: ^5.3.1
 
 
 dev_dependencies:
-  share_plus: ^10.1.0
   flutter_test:
     sdk: flutter
   flutter_lints: ^3.0.0

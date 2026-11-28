@@ -1,0 +1,211 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="320dp"
+    android:height="148dp"
+    android:viewportWidth="320"
+    android:viewportHeight="148">
+
+    <!-- Deep Rose-Wine Translucent Glass Card (#E62A0C1E to #D9160610, 28dp corners, 1dp #40FFB3C6 border) -->
+    <path
+        android:pathData="M28,1.5 L292,1.5 A26.5,26.5 0 0,1 318.5,28 L318.5,120 A26.5,26.5 0 0,1 292,146.5 L28,146.5 A26.5,26.5 0 0,1 1.5,120 L1.5,28 A26.5,26.5 0 0,1 28,1.5 Z"
+        android:strokeWidth="1.2"
+        android:strokeColor="#40FFB3C6">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="320"
+                android:endY="148"
+                android:startX="0"
+                android:startY="0"
+                android:type="linear">
+                <item
+                    android:color="#E62A0C1E"
+                    android:offset="0.0" />
+                <item
+                    android:color="#E0200816"
+                    android:offset="0.5" />
+                <item
+                    android:color="#D9160610"
+                    android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Top-Center Frosted Distance Pill -->
+    <path
+        android:fillColor="#26FFFFFF"
+        android:pathData="M114,12 L206,12 A11,11 0 0,1 217,23 A11,11 0 0,1 206,34 L114,34 A11,11 0 0,1 103,23 A11,11 0 0,1 114,12 Z"
+        android:strokeWidth="1.0"
+        android:strokeColor="#40FFFFFF" />
+    <path
+        android:fillColor="#FF75A0"
+        android:pathData="M120,17.5 C117.8,17.5 116,19.3 116,21.5 C116,24.4 120,27.8 120,27.8 C120,27.8 124,24.4 124,21.5 C124,19.3 122.2,17.5 120,17.5 Z" />
+    <path
+        android:fillColor="#FFE5EC"
+        android:pathData="M131,20.5 L201,20.5 A2.5,2.5 0 0,1 203.5,23 A2.5,2.5 0 0,1 201,25.5 L131,25.5 A2.5,2.5 0 0,1 128.5,23 A2.5,2.5 0 0,1 131,20.5 Z" />
+
+    <!-- Left Partner Avatar (52dp circle + bottom-right emoji badge) -->
+    <path
+        android:pathData="M68,74 m-26,0 a26,26 0 1,0 52,0 a26,26 0 1,0 -52,0"
+        android:strokeWidth="2.0"
+        android:strokeColor="#FF8DA1">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="94"
+                android:endY="100"
+                android:startX="42"
+                android:startY="48"
+                android:type="linear">
+                <item
+                    android:color="#FFFF6B9D"
+                    android:offset="0.0" />
+                <item
+                    android:color="#FFFF9E80"
+                    android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path
+        android:fillColor="#2B091D"
+        android:pathData="M86,92 m-10,0 a10,10 0 1,0 20,0 a10,10 0 1,0 -20,0"
+        android:strokeWidth="1.0"
+        android:strokeColor="#80FFB3C6" />
+    <!-- Left Name & Status Bars -->
+    <path
+        android:fillColor="#FFC2D4"
+        android:pathData="M56,110 L80,110 A2.5,2.5 0 0,1 82.5,112.5 A2.5,2.5 0 0,1 80,115 L56,115 A2.5,2.5 0 0,1 53.5,112.5 A2.5,2.5 0 0,1 56,110 Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M44,121 L92,121 A3.5,3.5 0 0,1 95.5,124.5 A3.5,3.5 0 0,1 92,128 L44,128 A3.5,3.5 0 0,1 40.5,124.5 A3.5,3.5 0 0,1 44,121 Z" />
+
+    <!-- Left Glowing Gradient Connector Line (#00FF4D8D -> #99FF4D8D -> #00FF4D8D) -->
+    <path android:pathData="M114,77 L136,77 L136,79 L114,79 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="136"
+                android:endY="78"
+                android:startX="114"
+                android:startY="78"
+                android:type="linear">
+                <item
+                    android:color="#00FF4D8D"
+                    android:offset="0.0" />
+                <item
+                    android:color="#99FF4D8D"
+                    android:offset="0.5" />
+                <item
+                    android:color="#00FF4D8D"
+                    android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Center 3-Layer Aesthetic Neon-Glass Heart Badge -->
+    <!-- Layer 1: Outer translucent rose-pink halo ring (#26FF4D8D fill + #66FF85B3 1dp ring) -->
+    <path
+        android:fillColor="#26FF4D8D"
+        android:pathData="M160,78 m-20,0 a20,20 0 1,0 40,0 a20,20 0 1,0 -40,0"
+        android:strokeWidth="1.1"
+        android:strokeColor="#66FF85B3" />
+    <!-- Layer 2: Frosted dark-berry glass circle (#CC2B091C) with glowing pink gradient rim -->
+    <path
+        android:fillColor="#CC2B091C"
+        android:pathData="M160,78 m-15,0 a15,15 0 1,0 30,0 a15,15 0 1,0 -30,0"
+        android:strokeWidth="1.5">
+        <aapt:attr name="android:strokeColor">
+            <gradient
+                android:endX="175"
+                android:endY="93"
+                android:startX="145"
+                android:startY="63"
+                android:type="linear">
+                <item
+                    android:color="#FFFF85B3"
+                    android:offset="0.0" />
+                <item
+                    android:color="#FFFF2E7E"
+                    android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- Layer 3: 3D-style gradient heart vector (#FFB3C6 to #FF4D8D) + specular white highlight curve -->
+    <path android:pathData="M160,86.2 C159.5,86.2 159.0,86.0 158.5,85.5 C154.2,81.8 151.0,78.8 151.0,74.8 C151.0,71.8 153.3,69.6 156.2,69.6 C157.8,69.6 159.2,70.5 160,71.6 C160.8,70.5 162.2,69.6 163.8,69.6 C166.7,69.6 169.0,71.8 169.0,74.8 C169.0,78.8 165.8,81.8 161.5,85.5 C161.0,86.0 160.5,86.2 160,86.2 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="168"
+                android:endY="86"
+                android:startX="152"
+                android:startY="69.5"
+                android:type="linear">
+                <item
+                    android:color="#FFFFB3C6"
+                    android:offset="0.0" />
+                <item
+                    android:color="#FFFF4D8D"
+                    android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M153.3,74.6 C153.3,72.6 154.7,71.3 156.5,71.2"
+        android:strokeWidth="1.3"
+        android:strokeColor="#E6FFFFFF"
+        android:strokeLineCap="round" />
+
+    <!-- Right Glowing Gradient Connector Line (#00FF4D8D -> #99FF4D8D -> #00FF4D8D) -->
+    <path android:pathData="M184,77 L206,77 L206,79 L184,79 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="206"
+                android:endY="78"
+                android:startX="184"
+                android:startY="78"
+                android:type="linear">
+                <item
+                    android:color="#00FF4D8D"
+                    android:offset="0.0" />
+                <item
+                    android:color="#99FF4D8D"
+                    android:offset="0.5" />
+                <item
+                    android:color="#00FF4D8D"
+                    android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Right Partner Avatar (52dp circle + bottom-right emoji badge) -->
+    <path
+        android:pathData="M252,74 m-26,0 a26,26 0 1,0 52,0 a26,26 0 1,0 -52,0"
+        android:strokeWidth="2.0"
+        android:strokeColor="#FF8DA1">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="278"
+                android:endY="100"
+                android:startX="226"
+                android:startY="48"
+                android:type="linear">
+                <item
+                    android:color="#FFFF6B9D"
+                    android:offset="0.0" />
+                <item
+                    android:color="#FFFF9E80"
+                    android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path
+        android:fillColor="#2B091D"
+        android:pathData="M270,92 m-10,0 a10,10 0 1,0 20,0 a10,10 0 1,0 -20,0"
+        android:strokeWidth="1.0"
+        android:strokeColor="#80FFB3C6" />
+    <!-- Right Name & Status Bars -->
+    <path
+        android:fillColor="#FFC2D4"
+        android:pathData="M236,110 L268,110 A2.5,2.5 0 0,1 270.5,112.5 A2.5,2.5 0 0,1 268,115 L236,115 A2.5,2.5 0 0,1 233.5,112.5 A2.5,2.5 0 0,1 236,110 Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M228,121 L276,121 A3.5,3.5 0 0,1 279.5,124.5 A3.5,3.5 0 0,1 276,128 L228,128 A3.5,3.5 0 0,1 224.5,124.5 A3.5,3.5 0 0,1 228,121 Z" />
+</vector>

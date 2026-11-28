@@ -1,0 +1,279 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_rose_glass_bg"
+    android:paddingLeft="16dp"
+    android:paddingTop="10dp"
+    android:paddingRight="16dp"
+    android:paddingBottom="10dp">
+
+    <!-- Optional Flutter bitmap view (kept gone so native layout updates in 0ms) -->
+    <ImageView
+        android:id="@+id/widget_rendered_image"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:contentDescription="Status Widget"
+        android:scaleType="fitCenter"
+        android:visibility="gone" />
+
+    <!-- Direct Native Rose-Glass Layout (0ms instant RemoteViews updates) -->
+    <LinearLayout
+        android:id="@+id/status_fallback_container"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:gravity="center_horizontal"
+        android:orientation="vertical">
+
+        <!-- Top-Center Pill: displays @+id/tv_distance -->
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:background="@drawable/bg_distance_pill"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingLeft="10dp"
+            android:paddingTop="3.5dp"
+            android:paddingRight="10dp"
+            android:paddingBottom="3.5dp">
+
+            <TextView
+                android:id="@+id/tv_distance"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="sans-serif-medium"
+                android:letterSpacing="0.03"
+                android:maxLines="1"
+                android:singleLine="true"
+                android:text="📍 -- km apart"
+                android:textColor="#FFE5EC"
+                android:textSize="11.5sp" />
+        </LinearLayout>
+
+        <!-- Main Body: Left Partner Column — Center Pulsing Heart — Right Partner Column -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_marginTop="4dp"
+            android:layout_weight="1"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <!-- Left Partner Column (You / User 1) -->
+            <LinearLayout
+                android:id="@+id/my_status_card"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:gravity="center"
+                android:orientation="vertical">
+
+                <!-- 52dp x 52dp Avatar Container + 22dp x 22dp Overlapping Emoji Badge -->
+                <FrameLayout
+                    android:layout_width="56dp"
+                    android:layout_height="56dp">
+
+                    <FrameLayout
+                        android:layout_width="52dp"
+                        android:layout_height="52dp"
+                        android:layout_gravity="top|center_horizontal"
+                        android:background="@drawable/bg_avatar_circle_pink">
+
+                        <TextView
+                            android:id="@+id/tv_user1_initial"
+                            android:layout_width="match_parent"
+                            android:layout_height="match_parent"
+                            android:fontFamily="sans-serif-black"
+                            android:gravity="center"
+                            android:text="Y"
+                            android:textColor="#FFFFFF"
+                            android:textSize="20sp"
+                            android:textStyle="bold" />
+                    </FrameLayout>
+
+                    <FrameLayout
+                        android:layout_width="22dp"
+                        android:layout_height="22dp"
+                        android:layout_gravity="bottom|end"
+                        android:background="@drawable/bg_emoji_badge_dark_glass">
+
+                        <TextView
+                            android:id="@+id/tv_user1_emoji"
+                            android:layout_width="match_parent"
+                            android:layout_height="match_parent"
+                            android:gravity="center"
+                            android:includeFontPadding="false"
+                            android:text="💭"
+                            android:textSize="12sp" />
+                    </FrameLayout>
+                </FrameLayout>
+
+                <TextView
+                    android:id="@+id/tv_user1_name"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="3dp"
+                    android:ellipsize="end"
+                    android:fontFamily="sans-serif-medium"
+                    android:gravity="center"
+                    android:maxLines="1"
+                    android:singleLine="true"
+                    android:text="You"
+                    android:textColor="#FFC2D4"
+                    android:textSize="12sp" />
+
+                <TextView
+                    android:id="@+id/tv_user1_status"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="1dp"
+                    android:ellipsize="end"
+                    android:fontFamily="sans-serif-black"
+                    android:gravity="center"
+                    android:maxLines="1"
+                    android:singleLine="true"
+                    android:text="Not updated"
+                    android:textColor="#FFFFFF"
+                    android:textSize="14sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
+            <!-- Center Pulsing Heart Flanked by Glowing Gradient Connector Lines -->
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="10dp"
+                android:gravity="center"
+                android:orientation="horizontal">
+
+                <ImageView
+                    android:layout_width="22dp"
+                    android:layout_height="4dp"
+                    android:layout_marginRight="2dp"
+                    android:contentDescription="Left Connector"
+                    android:src="@drawable/ic_dashed_connector" />
+
+                <ViewFlipper
+                    android:id="@+id/vf_heart_liquid"
+                    android:layout_width="38dp"
+                    android:layout_height="38dp"
+                    android:autoStart="true"
+                    android:flipInterval="900"
+                    android:inAnimation="@anim/liquid_fade_in"
+                    android:outAnimation="@anim/liquid_fade_out">
+
+                    <ImageView
+                        android:id="@+id/iv_heart_frame_1"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:contentDescription="Heart Liquid Frame 1"
+                        android:scaleType="fitCenter"
+                        android:src="@drawable/ic_glass_heart_empty" />
+
+                    <ImageView
+                        android:id="@+id/iv_heart_frame_2"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:contentDescription="Heart Liquid Frame 2"
+                        android:scaleType="fitCenter"
+                        android:src="@drawable/ic_glass_heart_empty" />
+
+                    <ImageView
+                        android:id="@+id/iv_heart_frame_3"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:contentDescription="Heart Liquid Frame 3"
+                        android:scaleType="fitCenter"
+                        android:src="@drawable/ic_glass_heart_empty" />
+                </ViewFlipper>
+
+                <ImageView
+                    android:layout_width="22dp"
+                    android:layout_height="4dp"
+                    android:layout_marginLeft="2dp"
+                    android:contentDescription="Right Connector"
+                    android:src="@drawable/ic_dashed_connector" />
+            </LinearLayout>
+
+            <!-- Right Partner Column (Partner / User 2) -->
+            <LinearLayout
+                android:id="@+id/partner_status_card"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:gravity="center"
+                android:orientation="vertical">
+
+                <!-- 52dp x 52dp Avatar Container + 22dp x 22dp Overlapping Emoji Badge -->
+                <FrameLayout
+                    android:layout_width="56dp"
+                    android:layout_height="56dp">
+
+                    <FrameLayout
+                        android:layout_width="52dp"
+                        android:layout_height="52dp"
+                        android:layout_gravity="top|center_horizontal"
+                        android:background="@drawable/bg_avatar_circle_glow">
+
+                        <TextView
+                            android:id="@+id/tv_user2_initial"
+                            android:layout_width="match_parent"
+                            android:layout_height="match_parent"
+                            android:fontFamily="sans-serif-black"
+                            android:gravity="center"
+                            android:text="P"
+                            android:textColor="#FFFFFF"
+                            android:textSize="20sp"
+                            android:textStyle="bold" />
+                    </FrameLayout>
+
+                    <FrameLayout
+                        android:layout_width="22dp"
+                        android:layout_height="22dp"
+                        android:layout_gravity="bottom|end"
+                        android:background="@drawable/bg_emoji_badge_dark_glass">
+
+                        <TextView
+                            android:id="@+id/tv_user2_emoji"
+                            android:layout_width="match_parent"
+                            android:layout_height="match_parent"
+                            android:gravity="center"
+                            android:includeFontPadding="false"
+                            android:text="✨"
+                            android:textSize="12sp" />
+                    </FrameLayout>
+                </FrameLayout>
+
+                <TextView
+                    android:id="@+id/tv_user2_name"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="3dp"
+                    android:ellipsize="end"
+                    android:fontFamily="sans-serif-medium"
+                    android:gravity="center"
+                    android:maxLines="1"
+                    android:singleLine="true"
+                    android:text="Partner"
+                    android:textColor="#FFC2D4"
+                    android:textSize="12sp" />
+
+                <TextView
+                    android:id="@+id/tv_user2_status"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="1dp"
+                    android:ellipsize="end"
+                    android:fontFamily="sans-serif-black"
+                    android:gravity="center"
+                    android:maxLines="1"
+                    android:singleLine="true"
+                    android:text="Not updated"
+                    android:textColor="#FFFFFF"
+                    android:textSize="14sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+        </LinearLayout>
+    </LinearLayout>
+</FrameLayout>

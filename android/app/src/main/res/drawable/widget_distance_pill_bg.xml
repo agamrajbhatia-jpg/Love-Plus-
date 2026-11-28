@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Outer Cyan/Pink Neon Halo -->
+    <item>
+        <shape android:shape="rectangle">
+            <solid android:color="#00000000" />
+            <corners android:radius="20dp" />
+            <stroke
+                android:width="2dp"
+                android:color="#4000E5FF" />
+        </shape>
+    </item>
+
+    <!-- Dark Glass Fill + Sleek Cyan/Pink Neon Border -->
+    <item
+        android:bottom="1dp"
+        android:left="1dp"
+        android:right="1dp"
+        android:top="1dp">
+        <shape android:shape="rectangle">
+            <gradient
+                android:angle="0"
+                android:endColor="#CC1A0B28"
+                android:startColor="#CC110922"
+                android:type="linear" />
+            <corners android:radius="19dp" />
+            <stroke
+                android:width="1.1dp"
+                android:color="#8800E5FF" />
+        </shape>
+    </item>
+</layer-list>

@@ -74,13 +74,18 @@ class _FeatureWalkthroughModalState extends State<FeatureWalkthroughModal> {
   ];
 
   Future<void> _completeWalkthrough() async {
+    // 1. Immediately persist walkthrough seen flags so it never re-appears
     try {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setBool('has_completed_walkthrough', true);
-      await prefs.setBool('has_seen_walkthrough', true);
+      SharedPreferences.getInstance().then((prefs) {
+        prefs.setBool('has_completed_walkthrough', true);
+        prefs.setBool('has_seen_walkthrough', true);
+        prefs.setBool('has_seen_walkthrough_v1', true);
+      });
     } catch (_) {}
+
+    // 2. Cleanly dismiss only this dialog on rootNavigator
     if (mounted) {
-      Navigator.of(context).pop();
+      Navigator.of(context, rootNavigator: true).pop();
     }
   }
 

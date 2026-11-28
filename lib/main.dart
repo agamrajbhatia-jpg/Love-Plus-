@@ -1,7 +1,6 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
-import 'package:flutter/cupertino.dart';
-import 'package:purchases_flutter/purchases_flutter.dart';
-import 'dart:io' show Platform;
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:provider/provider.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:device_preview/device_preview.dart';
@@ -17,27 +16,67 @@ import 'firebase_options.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'screens/auth_screen.dart';
-import 'screens/welcome_screen.dart';
+import 'screens/splash_screen.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'services/notification_service.dart';
+import 'services/home_widget_service.dart';
+import 'services/ad_service.dart';
+import 'services/iap_service.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   
+  if (!kIsWeb) {
+    try {
+      await HomeWidgetService.init();
+    } catch (e) {
+      debugPrint("HomeWidgetService init error: $e");
+    }
+  }
+
   try {
-    await Firebase.initializeApp(
-      options: DefaultFirebaseOptions.currentPlatform,
-    );
+    if (Firebase.apps.isEmpty) {
+      await Firebase.initializeApp(
+        options: DefaultFirebaseOptions.currentPlatform,
+      );
+    }
+  } catch (e) {
+    debugPrint("Firebase initializeApp error: $e");
+  }
+
+  try {
     FirebaseFirestore.instance.settings = const Settings(
       persistenceEnabled: true,
       cacheSizeBytes: Settings.CACHE_SIZE_UNLIMITED,
     );
-    FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
-    await NotificationService.initialize();
-    await NotificationService.requestPermissions();
-    NotificationService.syncFCMToken();
   } catch (e) {
-    debugPrint("Firebase initialization error: $e");
+    debugPrint("Firestore settings error: $e");
+  }
+
+  if (!kIsWeb) {
+    // Non-blocking async background services for instant startup UI
+    unawaited(Future(() async {
+      try {
+        FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
+        await NotificationService.initialize();
+        await NotificationService.requestPermissions();
+        NotificationService.syncFCMToken();
+      } catch (e) {
+        debugPrint("NotificationService init error: $e");
+      }
+
+      try {
+        await AdService.initializeWithConsent();
+      } catch (e) {
+        debugPrint("AdService init error: $e");
+      }
+
+      try {
+        await IapService.initialize();
+      } catch (e) {
+        debugPrint("IapService init error: $e");
+      }
+    }));
   }
 
   ErrorWidget.builder = (FlutterErrorDetails details) {
@@ -45,16 +84,6 @@ void main() async {
       body: RomanticLoadingOverlay(customMessage: "Oops, something broke our heart... \n${details.exceptionAsString()}"),
     );
   };
-
-  try {
-    if (Platform.isIOS) {
-      await Purchases.configure(PurchasesConfiguration("appl_your_ios_api_key"));
-    } else if (Platform.isAndroid) {
-      await Purchases.configure(PurchasesConfiguration("goog_your_android_api_key"));
-    }
-  } catch (e) {
-    debugPrint("RevenueCat init error: $e");
-  }
 
   final prefs = await SharedPreferences.getInstance();
   final hasSeenWelcome = prefs.getBool('has_seen_welcome') ?? false;
@@ -74,7 +103,7 @@ void main() async {
 
 class MyApp extends StatelessWidget {
   final bool hasSeenWelcome;
-  const MyApp({super.key, required this.hasSeenWelcome});
+  const MyApp({super.key, this.hasSeenWelcome = false});
 
   @override
   Widget build(BuildContext context) {
@@ -88,7 +117,7 @@ class MyApp extends StatelessWidget {
           brightness: Brightness.light,
         ),
         textTheme: GoogleFonts.poppinsTextTheme(),
-        pageTransitionsTheme: PageTransitionsTheme(
+        pageTransitionsTheme: const PageTransitionsTheme(
           builders: {
             TargetPlatform.android: CupertinoPageTransitionsBuilder(),
             TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
@@ -100,7 +129,7 @@ class MyApp extends StatelessWidget {
       ),
       builder: DevicePreview.appBuilder,
       locale: DevicePreview.locale(context),
-      home: hasSeenWelcome ? const RootScreen() : const WelcomeScreen(),
+      home: const AnimatedSplashScreen(),
     );
   }
 }
@@ -157,7 +186,9 @@ class _DataInitHandlerState extends State<_DataInitHandler> {
       
       final data = doc.data() as Map<String, dynamic>? ?? {};
       if (mounted) {
-        context.read<AppState>().syncUserFromFirestore(widget.uid, data);
+        final appState = context.read<AppState>();
+        appState.syncUserFromFirestore(widget.uid, data);
+        appState.listenToUserDoc(widget.uid);
         final isLinked = data['coupleId'] != null;
         Navigator.pushReplacement(
           context,

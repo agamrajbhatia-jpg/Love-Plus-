@@ -12,14 +12,109 @@ import 'modes/love_board_screen.dart';
 import 'modes/messenger_hub_screen.dart';
 import 'modes/widgets_hub_screen.dart';
 import 'package:google_fonts/google_fonts.dart';
-import '../widgets/dynamic_background.dart';
 import '../widgets/glass_container.dart';
 import '../widgets/floating_hearts_background.dart';
 import '../widgets/bouncing_button.dart';
 import 'modes/game_zone_screen.dart';
 import '../services/premium_gate_service.dart';
+import '../services/ad_service.dart';
 import '../widgets/feature_walkthrough_modal.dart';
 import '../widgets/edit_nickname_dialog.dart';
+import '../widgets/whats_new_dialog.dart';
+
+/// Standalone, RepaintBoundary-isolated background gradient widget that smoothly
+/// transitions between the Love Plus rose-pink palette and the velvety Deep Berry /
+/// Rose-Wine palette when switching to/from the Widgets tab without rebuilding
+/// the child screens or bottom navigation bar.
+class AnimatedAppBackground extends StatefulWidget {
+  final bool isWidgetsTab;
+
+  const AnimatedAppBackground({
+    super.key,
+    required this.isWidgetsTab,
+  });
+
+  @override
+  State<AnimatedAppBackground> createState() => _AnimatedAppBackgroundState();
+}
+
+class _AnimatedAppBackgroundState extends State<AnimatedAppBackground>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+  late final Animation<double> _curved;
+  late final Animation<Color?> _topColor;
+  late final Animation<Color?> _midColor;
+  late final Animation<Color?> _bottomColor;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 450),
+      value: widget.isWidgetsTab ? 1.0 : 0.0,
+    );
+    _curved = CurvedAnimation(
+      parent: _controller,
+      curve: Curves.easeOutCubic,
+    );
+    _topColor = ColorTween(
+      begin: const Color(0xFFF43F5E),
+      end: const Color(0xFF8E1B4E),
+    ).animate(_curved);
+    _midColor = ColorTween(
+      begin: const Color(0xFFF472B6),
+      end: const Color(0xFF4A0E2E),
+    ).animate(_curved);
+    _bottomColor = ColorTween(
+      begin: const Color(0xFFF87171),
+      end: const Color(0xFF260718),
+    ).animate(_curved);
+  }
+
+  @override
+  void didUpdateWidget(covariant AnimatedAppBackground oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.isWidgetsTab != oldWidget.isWidgetsTab) {
+      if (widget.isWidgetsTab) {
+        _controller.forward();
+      } else {
+        _controller.reverse();
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return RepaintBoundary(
+      child: AnimatedBuilder(
+        animation: _curved,
+        builder: (context, _) {
+          return Container(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [
+                  _topColor.value ?? const Color(0xFFF43F5E),
+                  _midColor.value ?? const Color(0xFFF472B6),
+                  _bottomColor.value ?? const Color(0xFFF87171),
+                ],
+                stops: const [0.0, 0.52, 1.0],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -29,9 +124,21 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
+  static const int widgetsTabIndex = 6;
+
   int _currentIndex = 0;
   bool isNavCollapsed = false;
   bool _isPremium = false;
+
+  late final List<Widget> _modes = const [
+    RepaintBoundary(child: OOTDScreen()),
+    RepaintBoundary(child: LocationScreen()),
+    RepaintBoundary(child: DatesScreen()),
+    RepaintBoundary(child: LoveMemoShopScreen()),
+    RepaintBoundary(child: GameZoneScreen()),
+    RepaintBoundary(child: LoveBoardScreen()),
+    RepaintBoundary(child: WidgetsHubScreen()),
+  ];
 
   @override
   void initState() {
@@ -40,41 +147,51 @@ class _HomeScreenState extends State<HomeScreen> {
     _checkWalkthroughStatus();
   }
 
+  static bool _isShowingPopup = false;
+
   Future<void> _checkWalkthroughStatus() async {
+    if (_isShowingPopup) return;
+    _isShowingPopup = true;
+
     try {
       final prefs = await SharedPreferences.getInstance();
       final hasCompleted = (prefs.getBool('has_completed_walkthrough') ?? false) ||
-          (prefs.getBool('has_seen_walkthrough') ?? false);
+          (prefs.getBool('has_seen_walkthrough') ?? false) ||
+          (prefs.getBool('has_seen_walkthrough_v1') ?? false);
+
       if (!hasCompleted && mounted) {
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted) FeatureWalkthroughModal.show(context);
-        });
+        // First-time users see the feature walkthrough
+        await FeatureWalkthroughModal.show(context);
+        // Mark What's New as seen so dialogs never stack back-to-back
+        await prefs.setBool('seen_whats_new_1_0_7', true);
+      } else {
+        // Existing users updating to 1.0.7 see the What's New popup once only
+        final hasSeenWhatsNew = prefs.getBool('seen_whats_new_1_0_7') ?? false;
+        if (!hasSeenWhatsNew && mounted) {
+          await WhatsNewDialog.show(context);
+          await prefs.setBool('seen_whats_new_1_0_7', true);
+        }
       }
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('Startup popup check error: $e');
+    } finally {
+      _isShowingPopup = false;
+    }
   }
 
   Future<void> _checkPremiumStatus() async {
     final isPremium = await PremiumGateService.isPremium();
-    setState(() {
-      _isPremium = isPremium;
-    });
+    AdService.isUserPremium = isPremium;
+    if (mounted) {
+      setState(() {
+        _isPremium = isPremium;
+      });
+    }
   }
-
-  final List<Widget> _modes = const [
-    OOTDScreen(),
-    LocationScreen(),
-    DatesScreen(),
-    LoveMemoShopScreen(),
-    GameZoneScreen(),
-    LoveBoardScreen(),
-    WidgetsHubScreen(),
-  ];
 
   @override
   Widget build(BuildContext context) {
-    final appState = context.watch<AppState>();
-    final partnerName = appState.effectivePartnerName;
-    final bool hideNav = isNavCollapsed && _currentIndex == 4;
+    final partnerName = context.select<AppState, String>((s) => s.effectivePartnerName);
 
     return Scaffold(
       extendBody: true,
@@ -82,14 +199,18 @@ class _HomeScreenState extends State<HomeScreen> {
       backgroundColor: Colors.transparent,
       appBar: AppBar(
         title: GestureDetector(
-          onTap: () => EditNicknameDialog.show(context, appState),
+          onTap: () => EditNicknameDialog.show(context, context.read<AppState>()),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
               Flexible(
                 child: Text(
                   'You & $partnerName',
-                  style: GoogleFonts.poppins(fontWeight: FontWeight.bold, color: Colors.white, fontSize: 18),
+                  style: GoogleFonts.poppins(
+                    fontWeight: FontWeight.bold,
+                    color: Colors.white,
+                    fontSize: 18,
+                  ),
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
@@ -115,12 +236,13 @@ class _HomeScreenState extends State<HomeScreen> {
             child: BouncingButton(
               onTap: () {
                 Navigator.push(
-                  context, 
+                  context,
                   MaterialPageRoute(builder: (context) => const MessengerHubScreen()),
                 );
               },
-              child: Consumer<AppState>(
-                builder: (context, state, child) {
+              child: Selector<AppState, int>(
+                selector: (_, state) => state.unreadCount,
+                builder: (context, unreadCount, child) {
                   return Stack(
                     clipBehavior: Clip.none,
                     children: [
@@ -139,7 +261,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           child: Icon(Icons.chat_bubble_rounded, color: Colors.white, size: 18),
                         ),
                       ),
-                      if (state.unreadCount > 0)
+                      if (unreadCount > 0)
                         Positioned(
                           top: -4,
                           right: -4,
@@ -159,7 +281,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             ),
                             child: Center(
                               child: Text(
-                                state.unreadCount > 99 ? '99+' : state.unreadCount.toString(),
+                                unreadCount > 99 ? '99+' : unreadCount.toString(),
                                 style: const TextStyle(
                                   color: Colors.white,
                                   fontSize: 10,
@@ -207,7 +329,14 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
       body: Stack(
         children: [
-          // Main Body Content
+          // 1. Isolated Animated Background in the back of the Stack (RepaintBoundary + AnimatedBuilder)
+          Positioned.fill(
+            child: AnimatedAppBackground(
+              isWidgetsTab: _currentIndex == widgetsTabIndex,
+            ),
+          ),
+
+          // 2. Pre-mounted IndexedStack wrapped in FloatingHeartsBackground (zero widget-tree rebuild on tab switch)
           Positioned.fill(
             child: GestureDetector(
               behavior: HitTestBehavior.translucent,
@@ -217,21 +346,15 @@ class _HomeScreenState extends State<HomeScreen> {
                 }
               },
               child: FloatingHeartsBackground(
-                child: DynamicBackground(
-                  colors: const [
-                    Color(0xFFF43F5E), Color(0xFFF472B6), Color(0xFFFB7185), 
-                    Color(0xFFFDA4AF), Color(0xFFF87171),
-                  ],
-                  child: AnimatedSwitcher(
-                    duration: const Duration(milliseconds: 300),
-                    child: _modes[_currentIndex],
-                  ),
+                child: IndexedStack(
+                  index: _currentIndex,
+                  children: _modes,
                 ),
               ),
             ),
           ),
-          
-          // Strict state management for Navigation UI
+
+          // 3. Strict state management for Navigation UI when collapsed
           if (isNavCollapsed)
             Positioned(
               bottom: 20,
@@ -257,120 +380,139 @@ class _HomeScreenState extends State<HomeScreen> {
                   child: const Icon(Icons.sports_esports, color: Colors.white, size: 28),
                 ),
               ),
-            )
-          else
-            Align(
-              alignment: Alignment.bottomCenter,
-              child: SafeArea(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 8.0, vertical: 16.0),
-                  child: RepaintBoundary(
-                    child: GlassContainer(
-                      blur: 25.0,
-                      color: Colors.white.withOpacity(0.2),
-                      borderRadius: 30,
-                      padding: const EdgeInsets.symmetric(vertical: 8),
-                      child: BottomNavigationBar(
-                        currentIndex: _currentIndex,
-                        onTap: (index) {
-                          setState(() {
-                            _currentIndex = index;
-                            if (index != 4) isNavCollapsed = false;
-                          });
-                        },
-                        type: BottomNavigationBarType.fixed,
-                        backgroundColor: Colors.transparent,
-                        elevation: 0,
-                        selectedItemColor: const Color(0xFFF43F5E),
-                        unselectedItemColor: Colors.white.withOpacity(0.6),
-                        showSelectedLabels: false,
-                        showUnselectedLabels: false,
-                        selectedLabelStyle: GoogleFonts.poppins(
-                          fontSize: 10, 
-                          fontWeight: FontWeight.bold,
-                          shadows: [
-                            const Shadow(color: Color(0xCCF43F5E), blurRadius: 10)
-                          ]
-                        ),
-                        items: [
-                          BottomNavigationBarItem(
-                            icon: _buildOotdIcon(isActive: false),
-                            activeIcon: _buildOotdIcon(isActive: true),
-                            label: 'OOTD',
-                          ),
-                          BottomNavigationBarItem(
-                            icon: const Icon(Icons.location_on, size: 28, color: Colors.white70),
-                            activeIcon: _buildGlowingIcon(Icons.location_on),
-                            label: 'Map',
-                          ),
-                          BottomNavigationBarItem(
-                            icon: const Icon(Icons.calendar_month, size: 28, color: Colors.white70),
-                            activeIcon: _buildGlowingIcon(Icons.calendar_month),
-                            label: 'Dates',
-                          ),
-                          BottomNavigationBarItem(
-                            icon: const Icon(Icons.shopping_bag_outlined, color: Colors.white, size: 26),
-                            activeIcon: _buildGlowingIcon(Icons.shopping_bag_outlined),
-                            label: 'Love Shop',
-                          ),
-                          BottomNavigationBarItem(
-                            icon: const Icon(Icons.sports_esports, size: 28, color: Colors.white70),
-                            activeIcon: _buildGlowingIcon(Icons.sports_esports),
-                            label: 'Games',
-                          ),
-                          BottomNavigationBarItem(
-                            icon: const Icon(Icons.favorite, size: 28, color: Colors.white70),
-                            activeIcon: _buildGlowingIcon(Icons.favorite),
-                            label: 'Love-Board',
-                          ),
-                          BottomNavigationBarItem(
-                            icon: const Icon(CupertinoIcons.square_grid_2x2, size: 26, color: Colors.white70),
-                            activeIcon: _buildGlowingIcon(CupertinoIcons.square_grid_2x2_fill),
-                            label: 'Widgets',
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
             ),
         ],
       ),
+      bottomNavigationBar: isNavCollapsed
+          ? null
+          : SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(8.0, 0, 8.0, 8.0),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (!_isPremium) const LovePlusBannerAdWidget(),
+                    RepaintBoundary(
+                      child: GlassContainer(
+                        blur: 25.0,
+                        color: Colors.white.withOpacity(0.2),
+                        borderRadius: 30,
+                        padding: const EdgeInsets.symmetric(vertical: 8),
+                        // Kill Material ink splash / highlight / hover overlays so tapping
+                        // any tab (especially OOTD) never flashes a milky white wash.
+                        child: Theme(
+                          data: Theme.of(context).copyWith(
+                            splashColor: Colors.transparent,
+                            highlightColor: Colors.transparent,
+                            hoverColor: Colors.transparent,
+                            focusColor: Colors.transparent,
+                            splashFactory: NoSplash.splashFactory,
+                          ),
+                          child: BottomNavigationBar(
+                            currentIndex: _currentIndex,
+                            onTap: (index) {
+                              if (_currentIndex == index) return;
+                              setState(() {
+                                _currentIndex = index;
+                                if (index != 4) isNavCollapsed = false;
+                              });
+                            },
+                            type: BottomNavigationBarType.fixed,
+                            backgroundColor: Colors.transparent,
+                            elevation: 0,
+                            selectedItemColor: const Color(0xFFF43F5E),
+                            unselectedItemColor: Colors.white.withOpacity(0.6),
+                            showSelectedLabels: false,
+                            showUnselectedLabels: false,
+                            selectedLabelStyle: GoogleFonts.poppins(
+                              fontSize: 10,
+                              fontWeight: FontWeight.bold,
+                              shadows: const [
+                                Shadow(color: Color(0xCCF43F5E), blurRadius: 10),
+                              ],
+                            ),
+                            items: [
+                              BottomNavigationBarItem(
+                                icon: _buildOotdIcon(isActive: false),
+                                activeIcon: _buildOotdIcon(isActive: true),
+                                label: 'OOTD',
+                              ),
+                              BottomNavigationBarItem(
+                                icon: const Icon(Icons.location_on, size: 28, color: Colors.white70),
+                                activeIcon: _buildGlowingIcon(Icons.location_on),
+                                label: 'Map',
+                              ),
+                              BottomNavigationBarItem(
+                                icon: const Icon(Icons.calendar_month, size: 28, color: Colors.white70),
+                                activeIcon: _buildGlowingIcon(Icons.calendar_month),
+                                label: 'Dates',
+                              ),
+                              BottomNavigationBarItem(
+                                icon: const Icon(Icons.shopping_bag_outlined, color: Colors.white, size: 26),
+                                activeIcon: _buildGlowingIcon(Icons.shopping_bag_outlined),
+                                label: 'Love Shop',
+                              ),
+                              BottomNavigationBarItem(
+                                icon: const Icon(Icons.sports_esports, size: 28, color: Colors.white70),
+                                activeIcon: _buildGlowingIcon(Icons.sports_esports),
+                                label: 'Games',
+                              ),
+                              BottomNavigationBarItem(
+                                icon: const Icon(Icons.favorite, size: 28, color: Colors.white70),
+                                activeIcon: _buildGlowingIcon(Icons.favorite),
+                                label: 'Love-Board',
+                              ),
+                              BottomNavigationBarItem(
+                                icon: const Icon(CupertinoIcons.square_grid_2x2, size: 26, color: Colors.white70),
+                                activeIcon: _buildGlowingIcon(CupertinoIcons.square_grid_2x2_fill),
+                                label: 'Widgets',
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
     );
   }
-
 
   Widget _buildGlowingIcon(IconData icon) {
     return Container(
       decoration: const BoxDecoration(
         shape: BoxShape.circle,
-        boxShadow: [BoxShadow(color: Color(0xCCF43F5E), blurRadius: 15, spreadRadius: 2)]
+        boxShadow: [BoxShadow(color: Color(0xCCF43F5E), blurRadius: 15, spreadRadius: 2)],
       ),
       child: Icon(icon, color: const Color(0xFFF43F5E), size: 28),
     );
   }
 
-
   Widget _buildOotdIcon({required bool isActive}) {
     final color = isActive ? const Color(0xFFF43F5E) : Colors.white.withOpacity(0.6);
-    
+
     Widget iconWidget = Stack(
       alignment: Alignment.center,
       clipBehavior: Clip.none,
       children: [
         Icon(Icons.checkroom, color: color, size: 24),
         Positioned(
-          top: -4, right: -4,
+          top: -4,
+          right: -4,
           child: Icon(Icons.auto_awesome, color: color, size: 12),
-        )
+        ),
       ],
     );
 
     if (isActive) {
+      // Circular, pink-only glow (the previous un-shaped rectangular shadow
+      // rendered as a milky square blob behind the OOTD icon).
       return Container(
         decoration: const BoxDecoration(
-          boxShadow: [BoxShadow(color: Color(0xCCF43F5E), blurRadius: 10)]
+          shape: BoxShape.circle,
+          boxShadow: [BoxShadow(color: Color(0x99F43F5E), blurRadius: 12, spreadRadius: 1)],
         ),
         child: iconWidget,
       );
@@ -378,8 +520,3 @@ class _HomeScreenState extends State<HomeScreen> {
     return iconWidget;
   }
 }
-
-
-
-
-

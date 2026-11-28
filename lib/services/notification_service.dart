@@ -10,6 +10,7 @@ import 'package:permission_handler/permission_handler.dart';
 import 'package:timezone/data/latest_all.dart' as tz;
 import 'package:timezone/timezone.dart' as tz;
 import 'package:flutter_timezone/flutter_timezone.dart';
+import 'home_widget_service.dart';
 
 @pragma('vm:entry-point')
 Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
@@ -22,6 +23,12 @@ Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
   }
   debugPrint("Handling background FCM message: ${message.messageId}");
   await NotificationService.showBackgroundNotification(message);
+  try {
+    await HomeWidgetService.init();
+    await HomeWidgetService.syncFromFirestoreInBackground();
+  } catch (e) {
+    debugPrint("Background widget sync error: $e");
+  }
 }
 
 @pragma('vm:entry-point')
@@ -121,42 +128,53 @@ class NotificationService {
     await androidPlugin?.createNotificationChannel(legacyChannel);
   }
 
+  static String? _lastSyncedUid;
+  static String? _lastSyncedToken;
+  static bool _isSyncingToken = false;
+
   static Future<void> syncFCMToken([String? providedUid]) async {
     // Listen for auth state changes so we always persist when user logs in or is restored
     _authSubscription ??= FirebaseAuth.instance.authStateChanges().listen((user) {
-      if (user != null) {
+      if (user != null && user.uid != _lastSyncedUid) {
         _persistTokenForUid(user.uid);
       }
     });
 
     final uid = providedUid ?? FirebaseAuth.instance.currentUser?.uid;
-    if (uid != null) {
+    if (uid != null && uid != _lastSyncedUid) {
       await _persistTokenForUid(uid);
     }
 
-    // Always listen to token refresh
-    _tokenRefreshSubscription?.cancel();
-    _tokenRefreshSubscription = FirebaseMessaging.instance.onTokenRefresh.listen((newToken) async {
+    // Listen to token refresh once
+    _tokenRefreshSubscription ??= FirebaseMessaging.instance.onTokenRefresh.listen((newToken) async {
       final activeUid = providedUid ?? FirebaseAuth.instance.currentUser?.uid;
-      if (activeUid != null && newToken.isNotEmpty) {
+      if (activeUid != null && newToken.isNotEmpty && newToken != _lastSyncedToken) {
         await _saveTokenToFirestore(activeUid, newToken);
       }
     });
   }
 
   static Future<void> _persistTokenForUid(String uid) async {
+    if (_isSyncingToken) return;
+    _isSyncingToken = true;
     try {
       final token = await FirebaseMessaging.instance.getToken();
       if (token != null && token.isNotEmpty) {
-        await _saveTokenToFirestore(uid, token);
+        if (uid != _lastSyncedUid || token != _lastSyncedToken) {
+          await _saveTokenToFirestore(uid, token);
+        }
       }
     } catch (e) {
       debugPrint("Error fetching FCM token: $e");
+    } finally {
+      _isSyncingToken = false;
     }
   }
 
   static Future<void> _saveTokenToFirestore(String uid, String token) async {
     try {
+      _lastSyncedUid = uid;
+      _lastSyncedToken = token;
       await FirebaseFirestore.instance.collection('users').doc(uid).set({
         'fcmToken': token,
         'fcmTokenUpdatedAt': FieldValue.serverTimestamp(),

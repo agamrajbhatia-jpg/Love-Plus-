@@ -8,6 +8,7 @@ import 'dart:math';
 import 'dart:io';
 import 'package:firebase_storage/firebase_storage.dart';
 import '../services/notification_service.dart';
+import '../services/home_widget_service.dart';
 
 class ChatTheme {
   final String id;
@@ -264,14 +265,29 @@ class AppState extends ChangeNotifier {
     });
     
     final coupleId = data['coupleId'];
-    if (coupleId != null && coupleId != currentCoupleId) {
-      currentCoupleId = coupleId;
-      isLinked = true;
-      partnerName = data['partnerName'] ?? "Lover"; 
-      _listenToMessages(coupleId);
-      _listenToCoupleData(coupleId);
-      _listenToChallenges(coupleId);
-      changed = true;
+    if (coupleId != null) {
+      if (coupleId != currentCoupleId) {
+        currentCoupleId = coupleId;
+        isLinked = true;
+        partnerName = data['partnerName'] ?? "Lover";
+        if (coupleId.contains('_') && (partnerUid == null || partnerUid!.isEmpty)) {
+          partnerUid = coupleId.split('_').firstWhere((id) => id != uid, orElse: () => '');
+          if (partnerUid != null && partnerUid!.isNotEmpty) {
+            _listenToPartnerUser(partnerUid);
+          }
+        }
+        _listenToMessages(coupleId);
+        _listenToCoupleData(coupleId);
+        _listenToChallenges(coupleId);
+        changed = true;
+      }
+      HomeWidgetService.attachGlobalCoupleListener(
+        coupleId: coupleId,
+        currentUserUid: uid,
+        currentUserName: userName,
+        fallbackPartnerName: effectivePartnerName,
+      );
+      _syncDualStatusWidget();
     }
     
     if (changed) {
@@ -281,11 +297,93 @@ class AppState extends ChangeNotifier {
 
   StreamSubscription? _coupleSub;
   StreamSubscription? _partnerUserSub;
+  StreamSubscription? _incomingWidgetSub;
   StreamSubscription? _challengesSub;
   bool isPartnerTyping = false;
   bool readReceiptsEnabled = true;
   String? partnerPhotoUrl;
   String? partnerUid;
+  String _lastLiveDistance = '-- km apart';
+
+  String _computeLiveDistanceLabel(Map<String, dynamic> data, String? myUid, String? pUid) {
+    try {
+      if (data['distanceKm'] is num) {
+        final double km = (data['distanceKm'] as num).toDouble();
+        if (km < 0.1) return 'Together now ✨';
+        if (km < 1) return '${(km * 1000).round()} m apart';
+        if (km < 10) return '${km.toStringAsFixed(1)} km apart';
+        return '${km.round()} km apart';
+      }
+      if (myUid == null || pUid == null || pUid.isEmpty) return '-- km apart';
+      final locations = data['locations'] as Map<String, dynamic>?;
+      if (locations == null) return '-- km apart';
+      final myLoc = locations[myUid] as Map<String, dynamic>?;
+      final pLoc = locations[pUid] as Map<String, dynamic>?;
+      if (myLoc == null || pLoc == null) return '-- km apart';
+      final lat1 = (myLoc['lat'] as num?)?.toDouble();
+      final lng1 = (myLoc['lng'] as num?)?.toDouble();
+      final lat2 = (pLoc['lat'] as num?)?.toDouble();
+      final lng2 = (pLoc['lng'] as num?)?.toDouble();
+      if (lat1 == null || lng1 == null || lat2 == null || lng2 == null) return '-- km apart';
+
+      const double p = 0.017453292519943295;
+      final double a = 0.5 -
+          cos((lat2 - lat1) * p) / 2 +
+          cos(lat1 * p) * cos(lat2 * p) * (1 - cos((lng2 - lng1) * p)) / 2;
+      final double km = 12742 * asin(sqrt(a));
+      if (km < 0.1) return 'Together now ✨';
+      if (km < 1) return '${(km * 1000).round()} m apart';
+      if (km < 10) return '${km.toStringAsFixed(1)} km apart';
+      return '${km.round()} km apart';
+    } catch (_) {
+      return '-- km apart';
+    }
+  }
+
+  void _syncDualStatusWidget({String? overridePartnerName}) {
+    final bool hasMy = userStatusText != null && userStatusText!.trim().isNotEmpty;
+    final bool hasPartner = partnerStatusText != null && partnerStatusText!.trim().isNotEmpty;
+    HomeWidgetService.syncStatusWidget(
+      myName: (userName != null && userName!.trim().isNotEmpty) ? userName!.trim() : 'You',
+      myStatusText: hasMy ? userStatusText!.trim() : 'Not updated',
+      myStatusEmoji: hasMy ? (userStatusEmoji ?? '💭') : '💭',
+      partnerName: overridePartnerName ?? effectivePartnerName,
+      partnerStatusText: hasPartner ? partnerStatusText!.trim() : 'Not updated',
+      partnerStatusEmoji: hasPartner ? (partnerStatusEmoji ?? '✨') : '✨',
+      liveDistance: _lastLiveDistance,
+    );
+  }
+
+  void _listenToIncomingWidgetNode(String coupleId, String myUid) {
+    _incomingWidgetSub?.cancel();
+    _incomingWidgetSub = FirebaseFirestore.instance
+        .collection('couples')
+        .doc(coupleId)
+        .collection('users')
+        .doc(myUid)
+        .snapshots()
+        .listen((doc) {
+      if (!doc.exists) return;
+      final d = doc.data();
+      if (d == null) return;
+      final incoming = d['incoming_widget_data'];
+      if (incoming is Map) {
+        final incomingMap = Map<String, dynamic>.from(incoming);
+        final senderUid = incomingMap['senderUid']?.toString();
+        // Strictly ignore anything created by currentUid
+        if (senderUid != null && senderUid == currentUid) return;
+
+        final pName = incomingMap['partner_name']?.toString() ?? effectivePartnerName;
+        // Legacy `scribble_payload` is intentionally ignored: ScribblePlus now
+        // syncs only via the OOTD-style path so stale payloads can't overwrite it.
+        if (incomingMap['partner_status_text'] != null || incomingMap['partner_status_emoji'] != null) {
+          partnerStatusEmoji = incomingMap['partner_status_emoji']?.toString() ?? partnerStatusEmoji;
+          partnerStatusText = incomingMap['partner_status_text']?.toString() ?? partnerStatusText;
+          _syncDualStatusWidget(overridePartnerName: pName);
+        }
+      }
+    });
+  }
 
   void _listenToPartnerUser(String? pUid) {
     _partnerUserSub?.cancel();
@@ -317,6 +415,7 @@ class AppState extends ChangeNotifier {
             partnerStatusText = newText;
             partnerStatusUpdatedAt = newDate;
             changed = true;
+            _syncDualStatusWidget();
           }
         }
         if (changed) notifyListeners();
@@ -326,6 +425,9 @@ class AppState extends ChangeNotifier {
 
   void _listenToCoupleData(String coupleId) {
     _coupleSub?.cancel();
+    if (currentUid != null) {
+      _listenToIncomingWidgetNode(coupleId, currentUid!);
+    }
     _coupleSub = FirebaseFirestore.instance.collection('couples').doc(coupleId).snapshots().listen((snapshot) {
       if (snapshot.exists) {
         final data = snapshot.data()!;
@@ -334,7 +436,7 @@ class AppState extends ChangeNotifier {
           pUid = coupleId.split('_').firstWhere((id) => id != currentUid, orElse: () => '');
         }
 
-        if (pUid != null && pUid.toString().isNotEmpty && pUid != partnerUid) {
+        if (pUid != null && pUid.toString().isNotEmpty && (pUid != partnerUid || _partnerUserSub == null)) {
           partnerUid = pUid.toString();
           _listenToPartnerUser(partnerUid);
         }
@@ -374,44 +476,82 @@ class AppState extends ChangeNotifier {
         }
 
         // Live Status sync from couple document for current user
-        if (currentUid != null && data['status_$currentUid'] != null && data['status_$currentUid'] is Map) {
-          final sMap = data['status_$currentUid'] as Map;
-          final newEmoji = sMap['emoji']?.toString();
-          final newText = sMap['text']?.toString();
+        bool myStatusChanged = false;
+        final statusesRoot = data['statuses'];
+        Map? myStatusMap;
+        if (currentUid != null && statusesRoot is Map && statusesRoot[currentUid] is Map) {
+          myStatusMap = statusesRoot[currentUid] as Map;
+        } else if (currentUid != null && data['status_$currentUid'] is Map) {
+          myStatusMap = data['status_$currentUid'] as Map;
+        }
+
+        if (myStatusMap != null) {
+          final newEmoji = myStatusMap['emoji']?.toString();
+          final newText = myStatusMap['text']?.toString();
           DateTime? newDate;
-          if (sMap['updatedAt'] is Timestamp) {
-            newDate = (sMap['updatedAt'] as Timestamp).toDate();
+          if (myStatusMap['updatedAt'] is Timestamp) {
+            newDate = (myStatusMap['updatedAt'] as Timestamp).toDate();
           }
           if (newEmoji != userStatusEmoji || newText != userStatusText) {
             userStatusEmoji = newEmoji;
             userStatusText = newText;
             userStatusUpdatedAt = newDate;
+            myStatusChanged = true;
             notifyListeners();
           }
+        } else if (currentUid != null && (userStatusEmoji != null || userStatusText != null)) {
+          userStatusEmoji = null;
+          userStatusText = null;
+          userStatusUpdatedAt = null;
+          myStatusChanged = true;
+          notifyListeners();
         }
 
-        // Live Status sync from couple document for partner
-        if (pUid != null && pUid.toString().isNotEmpty) {
-          if (data['status_$pUid'] != null && data['status_$pUid'] is Map) {
-            final pMap = data['status_$pUid'] as Map;
-            final newEmoji = pMap['emoji']?.toString();
-            final newText = pMap['text']?.toString();
+        // Live Status & Scribble sync from couple document
+        if (pUid != null && pUid.toString().isNotEmpty && pUid.toString() != currentUid) {
+          final computedDist = _computeLiveDistanceLabel(data, currentUid, pUid.toString());
+          final bool distChanged = computedDist != _lastLiveDistance;
+          _lastLiveDistance = computedDist;
+
+          bool partnerStatusChanged = false;
+          Map? pStatusMap;
+          if (statusesRoot is Map && statusesRoot[pUid] is Map) {
+            pStatusMap = statusesRoot[pUid] as Map;
+          } else if (data['status_$pUid'] is Map) {
+            pStatusMap = data['status_$pUid'] as Map;
+          }
+
+          if (pStatusMap != null) {
+            final newEmoji = pStatusMap['emoji']?.toString();
+            final newText = pStatusMap['text']?.toString();
             DateTime? newDate;
-            if (pMap['updatedAt'] is Timestamp) {
-              newDate = (pMap['updatedAt'] as Timestamp).toDate();
+            if (pStatusMap['updatedAt'] is Timestamp) {
+              newDate = (pStatusMap['updatedAt'] as Timestamp).toDate();
             }
             if (newEmoji != partnerStatusEmoji || newText != partnerStatusText) {
               partnerStatusEmoji = newEmoji;
               partnerStatusText = newText;
               partnerStatusUpdatedAt = newDate;
+              partnerStatusChanged = true;
               notifyListeners();
             }
-          } else if (data['status_$pUid'] == null && (partnerStatusEmoji != null || partnerStatusText != null)) {
+          } else if (partnerStatusEmoji != null || partnerStatusText != null) {
             partnerStatusEmoji = null;
             partnerStatusText = null;
             partnerStatusUpdatedAt = null;
+            partnerStatusChanged = true;
             notifyListeners();
           }
+
+          if (myStatusChanged || partnerStatusChanged || distChanged) {
+            _syncDualStatusWidget();
+          }
+
+          // ScribblePlus is synced via the OOTD-style path
+          // (`couples/{coupleId}/ootd/scribble_{partnerUid}`) inside
+          // HomeWidgetService.attachPartnerScribbleListener — never from here.
+        } else if (myStatusChanged) {
+          _syncDualStatusWidget();
         }
       }
     });
@@ -532,34 +672,6 @@ class AppState extends ChangeNotifier {
       'partnerName': userName ?? "Lover", 
       'partnerId': currentUserId,
       'linkedPartnerUid': currentUserId,
-    });
-    
-    await batch.commit();
-  }
-
-  Future<void> enterDemoMode() async {
-    if (currentUid == null) return;
-    
-    final partnerUid = 'demo_partner_${Random().nextInt(10000)}';
-    final uids = [currentUid!, partnerUid]..sort();
-    final coupleId = '${uids[0]}_${uids[1]}';
-    
-    final batch = FirebaseFirestore.instance.batch();
-    
-    final coupleRef = FirebaseFirestore.instance.collection('couples').doc(coupleId);
-    batch.set(coupleRef, {
-      'user1': uids[0],
-      'user2': uids[1],
-      'createdAt': FieldValue.serverTimestamp(),
-    });
-    
-    final myRef = FirebaseFirestore.instance.collection('users').doc(currentUid);
-    batch.update(myRef, {
-      'coupleId': coupleId,
-      'partnerName': "Demo Partner",
-      'linkedPartnerUid': partnerUid,
-      if (userName == null) 'name': 'Me',
-      if (userRole == null) 'role': 'BF',
     });
     
     await batch.commit();
@@ -812,29 +924,58 @@ class AppState extends ChangeNotifier {
     });
   }
 
-  Future<void> updateStatus({required String emoji, required String text}) async {
+  /// Synchronously updates local status state and immediate OS Home Screen widget in 0ms (zero UI lag)
+  void updateStatusOptimistic({required String emoji, required String text}) {
     userStatusEmoji = emoji.trim();
     userStatusText = text.trim();
     userStatusUpdatedAt = DateTime.now();
     notifyListeners();
+    _syncDualStatusWidget();
+  }
 
+  /// Asynchronously persists status to SharedPreferences, Firestore (both couple doc & user doc),
+  /// and dispatches FCM notification without blocking the UI thread.
+  Future<void> persistStatusToFirestore({required String emoji, required String text}) async {
     try {
+      final cleanEmoji = emoji.trim();
+      final cleanText = text.trim();
       final prefs = await SharedPreferences.getInstance();
       if (currentUid != null) {
-        await prefs.setString('user_status_emoji_$currentUid', userStatusEmoji!);
-        await prefs.setString('user_status_text_$currentUid', userStatusText!);
+        await prefs.setString('user_status_emoji_$currentUid', cleanEmoji);
+        await prefs.setString('user_status_text_$currentUid', cleanText);
       }
 
       final statusPayload = {
-        'emoji': userStatusEmoji,
-        'text': userStatusText,
+        'emoji': cleanEmoji,
+        'text': cleanText,
         'updatedAt': FieldValue.serverTimestamp(),
       };
 
+      // Write to couple's Firestore document
       if (currentCoupleId != null && currentUid != null) {
         await FirebaseFirestore.instance.collection('couples').doc(currentCoupleId).set({
+          'statuses': {
+            currentUid!: statusPayload,
+          },
           'status_$currentUid': statusPayload,
         }, SetOptions(merge: true));
+
+        if (partnerUid != null && partnerUid!.isNotEmpty && partnerUid != currentUid) {
+          await FirebaseFirestore.instance
+              .collection('couples')
+              .doc(currentCoupleId)
+              .collection('users')
+              .doc(partnerUid)
+              .set({
+            'incoming_widget_data': {
+              'senderUid': currentUid,
+              'partner_name': userName ?? 'Partner',
+              'partner_status_emoji': cleanEmoji,
+              'partner_status_text': cleanText,
+              'updatedAt': FieldValue.serverTimestamp(),
+            },
+          }, SetOptions(merge: true));
+        }
       }
 
       if (currentUid != null) {
@@ -848,21 +989,34 @@ class AppState extends ChangeNotifier {
           coupleId: currentCoupleId!,
           partnerUid: partnerUid,
           title: '${userName ?? "Your partner"} updated their status',
-          body: '$userStatusEmoji $userStatusText',
+          body: '$cleanEmoji $cleanText',
           type: 'status',
         );
       }
+
+      // Final re-sync to ensure any server timestamps or edge-state parity
+      _syncDualStatusWidget();
     } catch (e) {
-      debugPrint("Error updating status: $e");
+      debugPrint("Error persisting status to Firestore: $e");
     }
   }
 
-  Future<void> clearStatus() async {
+  Future<void> updateStatus({required String emoji, required String text}) async {
+    updateStatusOptimistic(emoji: emoji, text: text);
+    await persistStatusToFirestore(emoji: emoji, text: text);
+  }
+
+  /// Synchronously clears local status state and immediate OS Home Screen widget in 0ms (zero UI lag)
+  void clearStatusOptimistic() {
     userStatusEmoji = null;
     userStatusText = null;
     userStatusUpdatedAt = null;
     notifyListeners();
+    _syncDualStatusWidget();
+  }
 
+  /// Asynchronously removes status from SharedPreferences and Firestore without blocking UI thread.
+  Future<void> persistClearStatusToFirestore() async {
     try {
       final prefs = await SharedPreferences.getInstance();
       if (currentUid != null) {
@@ -872,6 +1026,9 @@ class AppState extends ChangeNotifier {
 
       if (currentCoupleId != null && currentUid != null) {
         await FirebaseFirestore.instance.collection('couples').doc(currentCoupleId).set({
+          'statuses': {
+            currentUid!: FieldValue.delete(),
+          },
           'status_$currentUid': FieldValue.delete(),
         }, SetOptions(merge: true));
       }
@@ -882,8 +1039,13 @@ class AppState extends ChangeNotifier {
         });
       }
     } catch (e) {
-      debugPrint("Error clearing status: $e");
+      debugPrint("Error persisting clear status to Firestore: $e");
     }
+  }
+
+  Future<void> clearStatus() async {
+    clearStatusOptimistic();
+    await persistClearStatusToFirestore();
   }
 
   Future<void> markMessagesAsRead() async {

@@ -1,21 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- Immersive dark-to-rose romantic gradient background -->
+    <!-- Rich velvet-berry rose-pink background matching Love Plus animated splash (#2A081C -> #4A0E31 -> #1F0616) -->
     <item>
         <shape>
             <gradient
-                android:startColor="#1A020B"
-                android:centerColor="#3B071A"
-                android:endColor="#0F0106"
+                android:startColor="#1F0616"
+                android:centerColor="#4A0E31"
+                android:endColor="#2A081C"
                 android:angle="90"
                 android:type="linear" />
         </shape>
-    </item>
-
-    <!-- Centered Logo -->
-    <item>
-        <bitmap
-            android:gravity="center"
-            android:src="@mipmap/launcher_icon" />
     </item>
 </layer-list>

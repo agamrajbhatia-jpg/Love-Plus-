@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:clipToOutline="true"
+    android:background="@drawable/widget_rose_glass_bg"
+    android:padding="0dp">
+
+    <!-- Centered Empty State with Heart & "Scribble?" -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:gravity="center"
+        android:orientation="vertical"
+        android:padding="12dp">
+
+        <ImageView
+            android:layout_width="44dp"
+            android:layout_height="44dp"
+            android:alpha="0.45"
+            android:contentDescription="Subtle Heart"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_heart_beat_small" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:fontFamily="sans-serif-medium"
+            android:gravity="center"
+            android:maxLines="1"
+            android:singleLine="true"
+            android:text="Scribble?"
+            android:textColor="#D9FFE5EC"
+            android:textSize="14sp" />
+    </LinearLayout>
+
+    <!-- Subtle Frosted-Glass "LovePlus" Corner Watermark -->
+    <TextView
+        android:id="@+id/tv_scribble_watermark"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom|end"
+        android:layout_marginBottom="11dp"
+        android:layout_marginEnd="14dp"
+        android:fontFamily="sans-serif-medium"
+        android:letterSpacing="0.06"
+        android:shadowColor="#33000000"
+        android:shadowDx="0"
+        android:shadowDy="1"
+        android:shadowRadius="2"
+        android:text="LovePlus"
+        android:textColor="#4DFFE5EC"
+        android:textSize="9.5sp" />
+
+</FrameLayout>

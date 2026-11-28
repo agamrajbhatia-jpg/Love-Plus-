@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="22dp"
+    android:height="4dp"
+    android:viewportWidth="22"
+    android:viewportHeight="4">
+
+    <!-- Soft outer neon glow (#00FF4D8D -> #40FF4D8D -> #00FF4D8D) -->
+    <path android:pathData="M0,0.5 L22,0.5 L22,3.5 L0,3.5 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="22"
+                android:endY="2"
+                android:startX="0"
+                android:startY="2"
+                android:type="linear">
+                <item
+                    android:color="#00FF4D8D"
+                    android:offset="0.0" />
+                <item
+                    android:color="#40FF4D8D"
+                    android:offset="0.5" />
+                <item
+                    android:color="#00FF4D8D"
+                    android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Core glowing gradient connector line (#00FF4D8D -> #99FF4D8D -> #00FF4D8D) -->
+    <path android:pathData="M0,1.25 L22,1.25 L22,2.75 L0,2.75 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="22"
+                android:endY="2"
+                android:startX="0"
+                android:startY="2"
+                android:type="linear">
+                <item
+                    android:color="#00FF4D8D"
+                    android:offset="0.0" />
+                <item
+                    android:color="#99FF4D8D"
+                    android:offset="0.5" />
+                <item
+                    android:color="#00FF4D8D"
+                    android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+</vector>

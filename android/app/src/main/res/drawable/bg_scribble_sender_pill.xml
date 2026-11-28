@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Subtle Outer Pink Glow -->
+    <item>
+        <shape android:shape="rectangle">
+            <solid android:color="#00000000" />
+            <corners android:radius="22dp" />
+            <stroke
+                android:width="2dp"
+                android:color="#45FF2E93" />
+        </shape>
+    </item>
+
+    <!-- Ultra-Sleek Frosted Pill Fill + Thin Glowing Border -->
+    <item
+        android:bottom="1dp"
+        android:left="1dp"
+        android:right="1dp"
+        android:top="1dp">
+        <shape android:shape="rectangle">
+            <gradient
+                android:angle="315"
+                android:endColor="#CC12071E"
+                android:startColor="#D9220F34"
+                android:type="linear" />
+            <corners android:radius="21dp" />
+            <stroke
+                android:width="1.1dp"
+                android:color="#99FF8DA1" />
+        </shape>
+    </item>
+</layer-list>

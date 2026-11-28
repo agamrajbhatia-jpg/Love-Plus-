@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- 1. Outer subtle violet glow layer (#339D4EDD, 28dp corner radius) -->
+    <item>
+        <shape android:shape="rectangle">
+            <corners android:radius="28dp" />
+            <solid android:color="#339D4EDD" />
+        </shape>
+    </item>
+
+    <!-- 2. Main frosted rose-plum glass fill (#D91C091E, 26dp corner radius) with crisp 1.5dp purple-orchid border (#B3C77DFF) -->
+    <item
+        android:bottom="1.5dp"
+        android:left="1.5dp"
+        android:right="1.5dp"
+        android:top="1.5dp">
+        <shape android:shape="rectangle">
+            <corners android:radius="26dp" />
+            <solid android:color="#D91C091E" />
+            <stroke
+                android:width="1.5dp"
+                android:color="#B3C77DFF" />
+        </shape>
+    </item>
+</layer-list>

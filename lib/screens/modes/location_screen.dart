@@ -228,7 +228,8 @@ class _LocationScreenState extends State<LocationScreen> {
     } else {
       borderPaint.shader = ui.Gradient.sweep(
         center,
-        [const Color(0xFFFF2E93), const Color(0xFF00F0FF), const Color(0xFF9B51E0), const Color(0xFFFF2E93)],
+        const [Color(0xFFFF2E93), Color(0xFF00F0FF), Color(0xFF9B51E0), Color(0xFFFF2E93)],
+        const [0.0, 0.33, 0.66, 1.0],
       );
     }
     canvas.drawCircle(center, radius, borderPaint);

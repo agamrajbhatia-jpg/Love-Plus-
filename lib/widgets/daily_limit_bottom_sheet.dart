@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
-import '../screens/premium_benefits_screen.dart';
+import '../screens/love_plus_premium_screen.dart';
 
 class DailyLimitBottomSheet extends StatefulWidget {
   const DailyLimitBottomSheet({Key? key}) : super(key: key);
@@ -111,7 +111,7 @@ class _DailyLimitBottomSheetState extends State<DailyLimitBottomSheet> {
             GestureDetector(
               onTap: () {
                 Navigator.pop(context); // dismiss bottom sheet
-                Navigator.push(context, MaterialPageRoute(builder: (context) => const PremiumBenefitsScreen()));
+                Navigator.push(context, MaterialPageRoute(builder: (context) => const LovePlusPremiumScreen()));
               },
               child: Container(
                 width: double.infinity,

@@ -8,18 +8,17 @@ import 'package:flutter/cupertino.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:image_cropper/image_cropper.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import '../../providers/app_state.dart';
-import '../../widgets/glass_container.dart';
 import '../../widgets/bouncing_button.dart';
-import '../../widgets/pulsing_neon_border.dart';
+import '../../widgets/ootd_empty_state.dart';
 
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/foundation.dart';
 import 'package:image/image.dart' as img;
 import '../../services/notification_service.dart';
+import '../../services/ad_service.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 
 Uint8List _compressImage(Uint8List list) {
@@ -42,6 +41,40 @@ class _OOTDScreenState extends State<OOTDScreen> {
   bool _isUploading = false;
   bool _showSuccessBadge = false;
   late AudioPlayer _audioPlayer;
+
+  // Cached persistent streams to avoid tearing down Firestore listeners on rebuild
+  Stream<DocumentSnapshot>? _partnerOotdStream;
+  Stream<DocumentSnapshot>? _myOotdStream;
+  String? _streamCoupleId;
+  String? _streamPartnerUid;
+  String? _streamMyUid;
+
+  Stream<DocumentSnapshot>? _getPartnerStream(String coupleId, String partnerUid) {
+    if (coupleId != _streamCoupleId || partnerUid != _streamPartnerUid || _partnerOotdStream == null) {
+      _streamCoupleId = coupleId;
+      _streamPartnerUid = partnerUid;
+      _partnerOotdStream = FirebaseFirestore.instance
+          .collection('couples')
+          .doc(coupleId)
+          .collection('ootd')
+          .doc(partnerUid)
+          .snapshots();
+    }
+    return _partnerOotdStream;
+  }
+
+  Stream<DocumentSnapshot>? _getMyStream(String coupleId, String myUid) {
+    if (coupleId != _streamCoupleId || myUid != _streamMyUid || _myOotdStream == null) {
+      _streamMyUid = myUid;
+      _myOotdStream = FirebaseFirestore.instance
+          .collection('couples')
+          .doc(coupleId)
+          .collection('ootd')
+          .doc(myUid)
+          .snapshots();
+    }
+    return _myOotdStream;
+  }
   @override
   void initState() {
     super.initState();
@@ -173,12 +206,7 @@ class _OOTDScreenState extends State<OOTDScreen> {
       body: Stack(
         children: [
           StreamBuilder<DocumentSnapshot>(
-            stream: FirebaseFirestore.instance
-                .collection('couples')
-                .doc(coupleId)
-                .collection('ootd')
-                .doc(partnerUid)
-                .snapshots(),
+            stream: _getPartnerStream(coupleId, partnerUid),
             builder: (context, snapshot) {
               Map<String, dynamic>? partnerData;
 
@@ -239,7 +267,7 @@ class _OOTDScreenState extends State<OOTDScreen> {
                       ),
                     ),
                   StreamBuilder<DocumentSnapshot>(
-                      stream: FirebaseFirestore.instance.collection('couples').doc(coupleId).collection('ootd').doc(myUid).snapshots(),
+                      stream: _getMyStream(coupleId, myUid),
                       builder: (context, mySnapshot) {
                         if (mySnapshot.hasData && mySnapshot.data!.exists) {
                           final myData = mySnapshot.data!.data() as Map<String, dynamic>;
@@ -364,7 +392,16 @@ class _OOTDScreenState extends State<OOTDScreen> {
                     partnerUid: partnerUid,
                     partnerData: partnerData,
                   ),
-                  const SizedBox(height: 100),
+                  ValueListenableBuilder<bool>(
+                    valueListenable: AdService.isBannerVisible,
+                    builder: (context, isBannerVisible, _) {
+                      return AnimatedContainer(
+                        duration: const Duration(milliseconds: 300),
+                        curve: Curves.easeOutCubic,
+                        height: isBannerVisible ? 168.0 : 100.0,
+                      );
+                    },
+                  ),
                 ],
               );
             },
@@ -372,8 +409,16 @@ class _OOTDScreenState extends State<OOTDScreen> {
 
         ],
       ),
-      floatingActionButton: _isUploading ? null : Padding(
-        padding: const EdgeInsets.only(bottom: 90.0),
+      floatingActionButton: _isUploading ? null : ValueListenableBuilder<bool>(
+        valueListenable: AdService.isBannerVisible,
+        builder: (context, isBannerVisible, child) {
+          return AnimatedPadding(
+            duration: const Duration(milliseconds: 300),
+            curve: Curves.easeOutCubic,
+            padding: EdgeInsets.only(bottom: isBannerVisible ? 148.0 : 90.0),
+            child: child,
+          );
+        },
         child: BouncingButton(
           onTap: () => _pickAndUploadImage(context, coupleId, myUid),
           child: Container(
@@ -419,91 +464,10 @@ class _OOTDScreenState extends State<OOTDScreen> {
     final String partnerDisplayName = appState.effectivePartnerName;
 
     if (partnerData == null || partnerData['imageUrl'] == null) {
-      return Container(
-        decoration: BoxDecoration(
-          color: const Color(0xFF151515).withOpacity(0.85),
-          borderRadius: BorderRadius.circular(24),
-          boxShadow: [
-            BoxShadow(
-              color: roleShadowColor,
-              blurRadius: 10,
-              spreadRadius: 1,
-              offset: const Offset(0, 4),
-            )
-          ],
-        ),
-        child: Container(
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(24),
-            gradient: LinearGradient(
-              colors: [
-                Colors.white.withOpacity(0.06),
-                roleBorderColor.withOpacity(0.12),
-              ],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-            ),
-            border: Border.all(color: roleBorderColor, width: 1.5),
-          ),
-          child: Column(
-            children: [
-              Container(
-                height: 400,
-                width: double.infinity,
-                decoration: const BoxDecoration(
-                  borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-                ),
-                child: Center(
-                  child: TweenAnimationBuilder<double>(
-                    tween: Tween<double>(begin: 0.8, end: 1.0),
-                    duration: const Duration(seconds: 2),
-                    curve: Curves.easeInOut,
-                    builder: (context, scale, child) {
-                      return Transform.scale(
-                        scale: scale + (0.05 * (scale == 1.0 ? 1 : -1)),
-                        child: child,
-                      );
-                    },
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(Icons.checkroom, size: 72, color: roleBorderColor.withOpacity(0.85)),
-                        const SizedBox(height: 16),
-                        Text(
-                          "Waiting for $partnerDisplayName\nto post their outfit...",
-                          textAlign: TextAlign.center,
-                          style: GoogleFonts.poppins(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w500),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.all(16.0),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            partnerDisplayName,
-                            style: GoogleFonts.poppins(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.white),
-                          ),
-                          Text(
-                            'No post yet today',
-                            style: GoogleFonts.poppins(fontSize: 14, color: Colors.white70),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              )
-            ],
-          ),
-        ),
+      return OotdEmptyState(
+        isGf: isGf,
+        roleAccentColor: roleBorderColor,
+        partnerDisplayName: partnerDisplayName,
       );
     }
     final imageUrl = partnerData['imageUrl'] as String;
