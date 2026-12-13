@@ -991,6 +991,13 @@ class AppState extends ChangeNotifier {
           title: '${userName ?? "Your partner"} updated their status',
           body: '$cleanEmoji $cleanText',
           type: 'status',
+          extraData: {
+            'status_emoji': cleanEmoji,
+            'status_text': cleanText,
+            'partner_name': userName ?? 'Partner',
+            'partner_status_emoji': cleanEmoji,
+            'partner_status_text': cleanText,
+          },
         );
       }
 
@@ -998,12 +1005,28 @@ class AppState extends ChangeNotifier {
       _syncDualStatusWidget();
     } catch (e) {
       debugPrint("Error persisting status to Firestore: $e");
+      rethrow;
     }
   }
 
   Future<void> updateStatus({required String emoji, required String text}) async {
+    final prevEmoji = userStatusEmoji;
+    final prevText = userStatusText;
+    final prevUpdatedAt = userStatusUpdatedAt;
+
     updateStatusOptimistic(emoji: emoji, text: text);
-    await persistStatusToFirestore(emoji: emoji, text: text);
+
+    try {
+      await persistStatusToFirestore(emoji: emoji, text: text);
+    } catch (e) {
+      debugPrint("Error persisting status to Firestore, rolling back: $e");
+      userStatusEmoji = prevEmoji;
+      userStatusText = prevText;
+      userStatusUpdatedAt = prevUpdatedAt;
+      notifyListeners();
+      _syncDualStatusWidget();
+      rethrow;
+    }
   }
 
   /// Synchronously clears local status state and immediate OS Home Screen widget in 0ms (zero UI lag)
@@ -1013,6 +1036,26 @@ class AppState extends ChangeNotifier {
     userStatusUpdatedAt = null;
     notifyListeners();
     _syncDualStatusWidget();
+  }
+
+  Future<void> clearStatus() async {
+    final prevEmoji = userStatusEmoji;
+    final prevText = userStatusText;
+    final prevUpdatedAt = userStatusUpdatedAt;
+
+    clearStatusOptimistic();
+
+    try {
+      await persistClearStatusToFirestore();
+    } catch (e) {
+      debugPrint("Error clearing status, rolling back: $e");
+      userStatusEmoji = prevEmoji;
+      userStatusText = prevText;
+      userStatusUpdatedAt = prevUpdatedAt;
+      notifyListeners();
+      _syncDualStatusWidget();
+      rethrow;
+    }
   }
 
   /// Asynchronously removes status from SharedPreferences and Firestore without blocking UI thread.
@@ -1040,12 +1083,8 @@ class AppState extends ChangeNotifier {
       }
     } catch (e) {
       debugPrint("Error persisting clear status to Firestore: $e");
+      rethrow;
     }
-  }
-
-  Future<void> clearStatus() async {
-    clearStatusOptimistic();
-    await persistClearStatusToFirestore();
   }
 
   Future<void> markMessagesAsRead() async {

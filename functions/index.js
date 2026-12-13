@@ -168,6 +168,15 @@ exports.onNotificationQueue = functions.firestore
     const data = snap.data();
     if (!data || !data.toToken) return null;
 
+    const extraData = {};
+    if (data.data && typeof data.data === 'object') {
+      for (const [k, v] of Object.entries(data.data)) {
+        if (v !== undefined && v !== null) {
+          extraData[k] = String(v);
+        }
+      }
+    }
+
     const payload = {
       notification: {
         title: data.notification?.title || data.title || 'Love Plus Alert',
@@ -180,6 +189,7 @@ exports.onNotificationQueue = functions.firestore
         chatId: String(data.data?.chatId || data.coupleId || ''),
         senderId: String(data.data?.senderId || data.senderId || ''),
         click_action: 'FLUTTER_NOTIFICATION_CLICK',
+        ...extraData,
       },
       android: {
         priority: 'high',
@@ -187,13 +197,69 @@ exports.onNotificationQueue = functions.firestore
           channelId: 'loveplus_high_importance_channel',
           sound: 'default',
         }
-      }
+      },
+      content_available: true,
+      priority: 'high',
     };
 
     try {
       await admin.messaging().sendToDevice(data.toToken, payload);
     } catch (e) {
       console.error('Error delivering queued notification:', e);
+    }
+    return null;
+  });
+
+exports.onCoupleStatusChange = functions.firestore
+  .document('couples/{coupleId}')
+  .onUpdate(async (change, context) => {
+    const beforeData = change.before.data() || {};
+    const afterData = change.after.data() || {};
+    const coupleId = context.params.coupleId;
+
+    const beforeStatuses = beforeData.statuses || {};
+    const afterStatuses = afterData.statuses || {};
+
+    for (const [uid, status] of Object.entries(afterStatuses)) {
+      const prev = beforeStatuses[uid];
+      if (!prev || prev.text !== status.text || prev.emoji !== status.emoji) {
+        const receiverId = afterData.user1 === uid ? afterData.user2 : afterData.user1;
+        if (!receiverId) continue;
+
+        const receiverDoc = await admin.firestore().collection('users').doc(receiverId).get();
+        if (!receiverDoc.exists) continue;
+        const fcmToken = receiverDoc.data()?.fcmToken;
+        if (!fcmToken) continue;
+
+        const senderDoc = await admin.firestore().collection('users').doc(uid).get();
+        const senderName = senderDoc.exists ? (senderDoc.data().name || 'Your partner') : 'Your partner';
+
+        const payload = {
+          data: {
+            type: 'status',
+            chatId: coupleId,
+            senderId: uid,
+            partner_name: senderName,
+            status_emoji: status.emoji || '✨',
+            status_text: status.text || '',
+            partner_status_emoji: status.emoji || '✨',
+            partner_status_text: status.text || '',
+            click_action: 'FLUTTER_NOTIFICATION_CLICK',
+          },
+          android: {
+            priority: 'high',
+          },
+          content_available: true,
+          priority: 'high',
+        };
+
+        try {
+          await admin.messaging().sendToDevice(fcmToken, payload);
+          console.log(`Pushed high-priority status update to partner ${receiverId}`);
+        } catch (err) {
+          console.error('Error sending status push:', err);
+        }
+      }
     }
     return null;
   });

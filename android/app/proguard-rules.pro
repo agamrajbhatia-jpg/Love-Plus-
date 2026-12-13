@@ -2,14 +2,15 @@
 -keep class com.android.billingclient.api.** { *; }
 -dontwarn com.android.billingclient.api.**
 
-# Google Sign-In / Play Services Auth (prevents ApiException: 10 in release)
--keep class com.google.android.gms.auth.** { *; }
--keep class com.google.android.gms.auth.api.** { *; }
--keep class com.google.android.gms.auth.api.signin.** { *; }
--keep class com.google.android.gms.common.** { *; }
--keep class com.google.android.gms.common.api.** { *; }
--keep class com.google.android.gms.tasks.** { *; }
+# Firebase Auth, Google Sign-In & Play Services
+-keep class com.google.android.gms.** { *; }
 -keep class com.google.firebase.auth.** { *; }
 -keep class io.flutter.plugins.googlesignin.** { *; }
--dontwarn com.google.android.gms.auth.**
--dontwarn com.google.android.gms.common.**
+-dontwarn com.google.android.gms.**
+
+# HomeWidget & AppWidget Providers
+-keep class es.antonborri.home_widget.** { *; }
+-keep class com.agam.loveplus.StatusWidgetProvider { *; }
+-keep class com.agam.loveplus.ScribbleWidgetProvider { *; }
+-dontwarn es.antonborri.home_widget.**
+

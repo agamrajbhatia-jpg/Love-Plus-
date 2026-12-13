@@ -11,7 +11,6 @@ import '../main.dart';
 import '../providers/app_state.dart';
 import 'home_screen.dart';
 import 'onboarding_screen.dart';
-import 'auth_screen.dart';
 import 'welcome_screen.dart';
 
 /// Artistic, ultra-smooth 1.4-second brand reveal splash screen for Love Plus.
@@ -183,7 +182,7 @@ class _AnimatedSplashScreenState extends State<AnimatedSplashScreen>
       }
 
       if (currentUser == null) {
-        _setTargetRoute(const AuthScreen());
+        _setTargetRoute(const RootScreen());
         return;
       }
 

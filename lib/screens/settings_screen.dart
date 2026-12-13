@@ -18,6 +18,8 @@ import '../widgets/feature_walkthrough_modal.dart';
 import '../widgets/whats_new_dialog.dart';
 import '../widgets/love_plus_paywall_modal.dart';
 import '../services/ad_service.dart';
+import '../services/auth_service.dart';
+import 'report_feedback_screen.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -575,7 +577,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   void _signOut() async {
-    await FirebaseAuth.instance.signOut();
+    await AuthService.signOut();
     final prefs = await SharedPreferences.getInstance();
     await prefs.clear();
     if (mounted) {
@@ -583,6 +585,221 @@ class _SettingsScreenState extends State<SettingsScreen> {
         MaterialPageRoute(builder: (_) => const RootScreen()),
         (route) => false,
       );
+    }
+  }
+
+  Future<void> _deleteAccount() async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) return;
+
+    final bool isAppleUser =
+        user.providerData.any((info) => info.providerId == 'apple.com');
+    final bool isGoogleUser =
+        user.providerData.any((info) => info.providerId == 'google.com');
+    final bool isPasswordOnly =
+        !isAppleUser &&
+        !isGoogleUser &&
+        user.providerData.any((info) => info.providerId == 'password');
+
+    final passwordController = TextEditingController();
+    bool isDeleting = false;
+    String? dialogError;
+
+    try {
+      await showDialog<void>(
+        context: context,
+        barrierDismissible: false,
+        barrierColor: Colors.black.withOpacity(0.75),
+        builder: (dialogContext) {
+          return StatefulBuilder(
+            builder: (context, setDialogState) {
+              return AlertDialog(
+                backgroundColor: const Color(0xFF1A1024),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(22),
+                  side: BorderSide(
+                    color: const Color(0xFFFF3B5C).withOpacity(0.45),
+                  ),
+                ),
+                title: Row(
+                  children: [
+                    const Icon(
+                      Icons.delete_forever_rounded,
+                      color: Color(0xFFFF4D6D),
+                      size: 24,
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        'Delete Account',
+                        style: GoogleFonts.poppins(
+                          color: const Color(0xFFFF4D6D),
+                          fontWeight: FontWeight.bold,
+                          fontSize: 18,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                content: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      isAppleUser
+                          ? 'This will permanently delete your profile, Firestore data, couple link, and Love Plus account, and revoke your Sign in with Apple access token. This cannot be undone.'
+                          : 'This will permanently delete your profile, Firestore data, couple link, and Love Plus account. This action cannot be undone.',
+                      style: GoogleFonts.poppins(
+                        color: Colors.white70,
+                        fontSize: 13.5,
+                        height: 1.45,
+                      ),
+                    ),
+                    if (isPasswordOnly) ...[
+                      const SizedBox(height: 14),
+                      TextField(
+                        controller: passwordController,
+                        obscureText: true,
+                        enabled: !isDeleting,
+                        style: GoogleFonts.poppins(
+                          color: Colors.white,
+                          fontSize: 14,
+                        ),
+                        cursorColor: const Color(0xFFFF4D6D),
+                        decoration: InputDecoration(
+                          labelText: 'Confirm Password',
+                          labelStyle: GoogleFonts.poppins(
+                            color: Colors.white54,
+                            fontSize: 13,
+                          ),
+                          filled: true,
+                          fillColor: Colors.white.withOpacity(0.07),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(14),
+                            borderSide: BorderSide(
+                              color: Colors.white.withOpacity(0.18),
+                            ),
+                          ),
+                          enabledBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(14),
+                            borderSide: BorderSide(
+                              color: Colors.white.withOpacity(0.18),
+                            ),
+                          ),
+                          focusedBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(14),
+                            borderSide: const BorderSide(
+                              color: Color(0xFFFF4D6D),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                    if (dialogError != null) ...[
+                      const SizedBox(height: 12),
+                      Text(
+                        dialogError!,
+                        style: GoogleFonts.poppins(
+                          color: const Color(0xFFFF85A2),
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+                actions: [
+                  TextButton(
+                    onPressed:
+                        isDeleting ? null : () => Navigator.pop(dialogContext),
+                    child: Text(
+                      'Cancel',
+                      style: GoogleFonts.poppins(color: Colors.white60),
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: isDeleting
+                        ? null
+                        : () async {
+                            final pwd = passwordController.text;
+                            if (isPasswordOnly && pwd.isEmpty) {
+                              setDialogState(() {
+                                dialogError =
+                                    'Please enter your current password to confirm deletion.';
+                              });
+                              return;
+                            }
+
+                            setDialogState(() {
+                              isDeleting = true;
+                              dialogError = null;
+                            });
+
+                            try {
+                              await AuthService.deleteAccount(
+                                passwordForReauth: isPasswordOnly ? pwd : null,
+                              );
+                              if (!dialogContext.mounted) return;
+                              Navigator.pop(dialogContext);
+                              if (!mounted) return;
+                              Navigator.of(context).pushAndRemoveUntil(
+                                MaterialPageRoute(
+                                  builder: (_) => const RootScreen(),
+                                ),
+                                (route) => false,
+                              );
+                            } on AuthServiceException catch (e) {
+                              if (!dialogContext.mounted) return;
+                              setDialogState(() {
+                                isDeleting = false;
+                                dialogError = e.message;
+                              });
+                            } on FirebaseAuthException catch (e) {
+                              if (!dialogContext.mounted) return;
+                              setDialogState(() {
+                                isDeleting = false;
+                                dialogError = e.code == 'wrong-password' ||
+                                        e.code == 'invalid-credential'
+                                    ? 'Incorrect password. Please try again.'
+                                    : (e.message ??
+                                        'Could not delete account. Please try again.');
+                              });
+                            } catch (e) {
+                              if (!dialogContext.mounted) return;
+                              setDialogState(() {
+                                isDeleting = false;
+                                dialogError =
+                                    'Account deletion failed. Please try again.';
+                              });
+                            }
+                          },
+                    child: isDeleting
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              valueColor: AlwaysStoppedAnimation<Color>(
+                                Color(0xFFFF4D6D),
+                              ),
+                            ),
+                          )
+                        : Text(
+                            'Delete Forever',
+                            style: GoogleFonts.poppins(
+                              color: const Color(0xFFFF4D6D),
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                  ),
+                ],
+              );
+            },
+          );
+        },
+      );
+    } finally {
+      passwordController.dispose();
     }
   }
 
@@ -688,6 +905,45 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           style: GoogleFonts.poppins(color: Colors.white70, fontSize: 14, height: 1.55),
                         ),
                         const SizedBox(height: 20),
+                        // Report a Concern / Send Feedback Button
+                        GestureDetector(
+                          onTap: () {
+                            Navigator.pop(ctx);
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => const ReportFeedbackScreen(),
+                              ),
+                            );
+                          },
+                          child: Container(
+                            width: double.infinity,
+                            padding: const EdgeInsets.symmetric(vertical: 14),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFFF3366).withOpacity(0.18),
+                              borderRadius: BorderRadius.circular(16),
+                              border: Border.all(
+                                color: const Color(0xFFFF4D79).withOpacity(0.55),
+                              ),
+                            ),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                const Icon(Icons.flag_rounded, color: Color(0xFFFF85A2), size: 18),
+                                const SizedBox(width: 8),
+                                Text(
+                                  'Report a Concern / Send Feedback',
+                                  style: GoogleFonts.poppins(
+                                    color: Colors.white,
+                                    fontWeight: FontWeight.w600,
+                                    fontSize: 14,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 10),
                         // Replay Walkthrough Button
                         GestureDetector(
                           onTap: () {
@@ -812,6 +1068,20 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   style: GoogleFonts.poppins(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 20),
                 ),
                 centerTitle: true,
+                actions: [
+                  IconButton(
+                    tooltip: 'Report / Feedback',
+                    icon: const Icon(Icons.flag_outlined, color: Color(0xFFFF85A2), size: 22),
+                    onPressed: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => const ReportFeedbackScreen(),
+                        ),
+                      );
+                    },
+                  ),
+                ],
               ),
               Expanded(
                 child: ListView(
@@ -1154,6 +1424,22 @@ class _SettingsScreenState extends State<SettingsScreen> {
                               ),
                               _buildDivider(),
                               _buildSettingTile(
+                                icon: Icons.flag_rounded,
+                                iconColor: const Color(0xFFFF4D79),
+                                iconBgColor: const Color(0xFFFF4D79).withOpacity(0.18),
+                                title: 'Report / Feedback',
+                                subtitle: 'Report a safety concern or send feedback',
+                                onTap: () {
+                                  Navigator.push(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder: (_) => const ReportFeedbackScreen(),
+                                    ),
+                                  );
+                                },
+                              ),
+                              _buildDivider(),
+                              _buildSettingTile(
                                 icon: Icons.star_rounded,
                                 iconColor: const Color(0xFFFFB800),
                                 iconBgColor: const Color(0xFFFFB800).withOpacity(0.15),
@@ -1232,6 +1518,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                 title: 'Sign Out',
                                 titleColor: Colors.white70,
                                 onTap: _signOut,
+                              ),
+                              _buildDivider(),
+                              _buildSettingTile(
+                                icon: Icons.delete_forever_rounded,
+                                iconColor: const Color(0xFFFF3B5C),
+                                iconBgColor: const Color(0xFFFF3B5C).withOpacity(0.16),
+                                title: 'Delete Account',
+                                subtitle: 'Permanently erase your data & account',
+                                titleColor: const Color(0xFFFF5E7E),
+                                onTap: _deleteAccount,
                               ),
                             ],
                           ),

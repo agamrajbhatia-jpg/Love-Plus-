@@ -22,6 +22,28 @@ Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
     debugPrint("Firebase background handler init error: $e");
   }
   debugPrint("Handling background FCM message: ${message.messageId}");
+
+  // Immediate 0ms Home Screen Status Widget Refresh directly from incoming FCM data payload
+  try {
+    final data = message.data;
+    final type = data['type']?.toString();
+    if (type == 'status' || data.containsKey('status_emoji') || data.containsKey('partner_status_emoji')) {
+      final emoji = data['status_emoji']?.toString() ?? data['partner_status_emoji']?.toString() ?? '✨';
+      final text = data['status_text']?.toString() ?? data['partner_status_text']?.toString() ?? 'Not updated';
+      final partnerName = data['partner_name']?.toString() ?? data['senderName']?.toString();
+      final distance = data['distance']?.toString() ?? data['live_distance']?.toString();
+
+      await HomeWidgetService.updateStatusWidget(
+        partnerName: partnerName,
+        partnerStatusText: text,
+        partnerStatusEmoji: emoji,
+        liveDistance: distance,
+      );
+    }
+  } catch (e) {
+    debugPrint("Direct background FCM widget update error: $e");
+  }
+
   await NotificationService.showBackgroundNotification(message);
   try {
     await HomeWidgetService.init();
@@ -75,6 +97,21 @@ class NotificationService {
 
     FirebaseMessaging.onMessage.listen((RemoteMessage message) {
       debugPrint("Foreground FCM message received: ${message.messageId}");
+      try {
+        final data = message.data;
+        if (data['type'] == 'status' || data.containsKey('status_emoji') || data.containsKey('partner_status_emoji')) {
+          final emoji = data['status_emoji']?.toString() ?? data['partner_status_emoji']?.toString() ?? '✨';
+          final text = data['status_text']?.toString() ?? data['partner_status_text']?.toString() ?? 'Not updated';
+          final partnerName = data['partner_name']?.toString() ?? data['senderName']?.toString();
+          final distance = data['distance']?.toString() ?? data['live_distance']?.toString();
+          HomeWidgetService.updateStatusWidget(
+            partnerName: partnerName,
+            partnerStatusEmoji: emoji,
+            partnerStatusText: text,
+            liveDistance: distance,
+          );
+        }
+      } catch (_) {}
       _showNotification(message);
     });
   }
@@ -262,8 +299,9 @@ class NotificationService {
     required String? partnerUid,
     required String title,
     required String body,
-    required String type, // 'chat' | 'ootd' | 'memo' | 'theme'
+    required String type, // 'chat' | 'ootd' | 'memo' | 'theme' | 'status'
     String? chatId,
+    Map<String, dynamic>? extraData,
   }) async {
     final myUid = FirebaseAuth.instance.currentUser?.uid;
     if (myUid == null) return;
@@ -290,6 +328,8 @@ class NotificationService {
         'senderId': myUid,
         'coupleId': coupleId ?? chatId,
         'timestamp': FieldValue.serverTimestamp(),
+        'priority': 'high',
+        'content_available': true,
         'notification': {
           'title': title,
           'body': body,
@@ -301,6 +341,7 @@ class NotificationService {
           'chatId': chatId ?? coupleId ?? '',
           'senderId': myUid,
           'click_action': 'FLUTTER_NOTIFICATION_CLICK',
+          if (extraData != null) ...extraData,
         },
         'android': {
           'priority': 'high',

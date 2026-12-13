@@ -54,10 +54,12 @@ void main() async {
   }
 
   if (!kIsWeb) {
+    // Register top-level FCM background handler synchronously before runApp
+    FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
+
     // Non-blocking async background services for instant startup UI
     unawaited(Future(() async {
       try {
-        FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
         await NotificationService.initialize();
         await NotificationService.requestPermissions();
         NotificationService.syncFCMToken();

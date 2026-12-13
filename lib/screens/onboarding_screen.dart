@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:provider/provider.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import '../main.dart';
 import '../providers/app_state.dart';
 import 'home_screen.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -60,7 +61,15 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         elevation: 0,
         actions: [
           TextButton(
-            onPressed: () => FirebaseAuth.instance.signOut(),
+            onPressed: () async {
+              await FirebaseAuth.instance.signOut();
+              if (context.mounted) {
+                Navigator.of(context).pushAndRemoveUntil(
+                  MaterialPageRoute(builder: (_) => const RootScreen()),
+                  (route) => false,
+                );
+              }
+            },
             child: Text("Sign Out", style: GoogleFonts.poppins(color: Colors.white70)),
           ),
         ],

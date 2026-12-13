@@ -14,19 +14,19 @@
       },
       "oauth_client": [
         {
+          "client_id": "446572633895-147ccorlqn4fjk8cs0i4dpnp66nbc1d5.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.agam.loveplus",
+            "certificate_hash": "73380b7c07e92b8ddaa3449a49b2ebb944f300d6"
+          }
+        },
+        {
           "client_id": "446572633895-kjen2f27lfhrbonfad9hkuhcadjev8bi.apps.googleusercontent.com",
           "client_type": 1,
           "android_info": {
             "package_name": "com.agam.loveplus",
             "certificate_hash": "615ae4c0c80038058054fba794613eb5d52a019f"
-          }
-        },
-        {
-          "client_id": "446572633895-uploadkeystore.apps.googleusercontent.com",
-          "client_type": 1,
-          "android_info": {
-            "package_name": "com.agam.loveplus",
-            "certificate_hash": "73380b7c07e92b8ddaa3449a49b2ebb944f300d6"
           }
         },
         {

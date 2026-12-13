@@ -280,13 +280,24 @@ class _WidgetsHubScreenState extends State<WidgetsHubScreen>
   // ═══════════════════════════════════════════
   Future<void> _applyStatusPreset(String emoji, String text) async {
     final appState = context.read<AppState>();
+    final prevEmoji = appState.userStatusEmoji;
+    final prevText = appState.userStatusText;
     if (_hapticOnUpdate) HapticFeedback.mediumImpact();
     // 1. Optimistic instant local state & widget refresh (0ms lag)
     appState.updateStatusOptimistic(emoji: emoji, text: text);
     _showFeedbackSnackBar("Status updated to '$emoji $text'");
 
-    // 2. Non-blocking asynchronous Firestore & FCM dispatch
-    unawaited(appState.persistStatusToFirestore(emoji: emoji, text: text));
+    // 2. Non-blocking asynchronous Firestore & FCM dispatch with rollback on error
+    appState.persistStatusToFirestore(emoji: emoji, text: text).catchError((err) {
+      if (mounted) {
+        _showFeedbackSnackBar("Failed to sync status: $err", isError: true);
+        if (prevText != null && prevText.isNotEmpty) {
+          appState.updateStatusOptimistic(emoji: prevEmoji ?? '💭', text: prevText);
+        } else {
+          appState.clearStatusOptimistic();
+        }
+      }
+    });
   }
 
   Future<void> _submitCustomStatus() async {
@@ -296,6 +307,8 @@ class _WidgetsHubScreenState extends State<WidgetsHubScreen>
       return;
     }
     final appState = context.read<AppState>();
+    final prevEmoji = appState.userStatusEmoji;
+    final prevText = appState.userStatusText;
     final selectedEmoji = _selectedEmoji;
     if (_hapticOnUpdate) HapticFeedback.mediumImpact();
 
@@ -308,19 +321,37 @@ class _WidgetsHubScreenState extends State<WidgetsHubScreen>
     appState.updateStatusOptimistic(emoji: selectedEmoji, text: text);
     _showFeedbackSnackBar("Custom status updated!");
 
-    // 2. Non-blocking asynchronous Firestore & FCM dispatch
-    unawaited(appState.persistStatusToFirestore(emoji: selectedEmoji, text: text));
+    // 2. Non-blocking asynchronous Firestore & FCM dispatch with rollback on error
+    appState.persistStatusToFirestore(emoji: selectedEmoji, text: text).catchError((err) {
+      if (mounted) {
+        _showFeedbackSnackBar("Failed to sync status: $err", isError: true);
+        if (prevText != null && prevText.isNotEmpty) {
+          appState.updateStatusOptimistic(emoji: prevEmoji ?? '💭', text: prevText);
+        } else {
+          appState.clearStatusOptimistic();
+        }
+      }
+    });
   }
 
   Future<void> _clearStatus() async {
     final appState = context.read<AppState>();
+    final prevEmoji = appState.userStatusEmoji;
+    final prevText = appState.userStatusText;
     if (_hapticOnUpdate) HapticFeedback.lightImpact();
     // 1. Optimistic instant clear
     appState.clearStatusOptimistic();
     _showFeedbackSnackBar("Status cleared");
 
-    // 2. Non-blocking asynchronous Firestore delete
-    unawaited(appState.persistClearStatusToFirestore());
+    // 2. Non-blocking asynchronous Firestore delete with rollback on error
+    appState.persistClearStatusToFirestore().catchError((err) {
+      if (mounted) {
+        _showFeedbackSnackBar("Failed to clear status: $err", isError: true);
+        if (prevText != null && prevText.isNotEmpty) {
+          appState.updateStatusOptimistic(emoji: prevEmoji ?? '💭', text: prevText);
+        }
+      }
+    });
   }
 
   // ═══════════════════════════════════════════
@@ -647,13 +678,17 @@ class _WidgetsHubScreenState extends State<WidgetsHubScreen>
   // ═══════════════════════════════════════════
   //  HELPERS
   // ═══════════════════════════════════════════
-  void _showFeedbackSnackBar(String message) {
+  void _showFeedbackSnackBar(String message, {bool isError = false}) {
     ScaffoldMessenger.of(context).hideCurrentSnackBar();
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Row(
           children: [
-            const Icon(CupertinoIcons.sparkles, color: Colors.white, size: 18),
+            Icon(
+              isError ? CupertinoIcons.exclamationmark_triangle_fill : CupertinoIcons.sparkles,
+              color: isError ? const Color(0xFFFF5252) : Colors.white,
+              size: 18,
+            ),
             const SizedBox(width: 8),
             Expanded(
               child: Text(
@@ -670,7 +705,10 @@ class _WidgetsHubScreenState extends State<WidgetsHubScreen>
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(16),
-          side: BorderSide(color: _kPink.withOpacity(0.5), width: 1),
+          side: BorderSide(
+            color: isError ? const Color(0xFFFF5252).withOpacity(0.6) : _kPink.withOpacity(0.5),
+            width: 1,
+          ),
         ),
         duration: const Duration(seconds: 2),
       ),

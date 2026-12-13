@@ -1,7 +1,7 @@
 name: couple_app
 description: "A new Flutter project."
 publish_to: 'none'
-version: 1.0.7+17
+version: 1.0.8+25
 
 environment:
   sdk: ^3.4.0
@@ -34,6 +34,8 @@ dependencies:
   flutter_card_swiper: ^7.2.0
   universal_html: ^2.2.4
   google_sign_in: ^6.2.2
+  sign_in_with_apple: ^6.1.4
+  crypto: ^3.0.3
   geolocator: ^13.0.0
   geocoding: ^3.0.0
   image_picker: ^1.1.2

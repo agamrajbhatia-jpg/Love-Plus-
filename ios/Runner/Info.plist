@@ -46,16 +46,31 @@
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>This app needs access to location when open to show your partner where you are.</string>
+	<string>Love Plus needs access to your location when the app is open to show your partner your live distance on the shared map.</string>
 	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
 	<string>Love Plus uses your background location to continuously update your distance from your partner on the shared tracking map, even when the app is closed.</string>
 	<key>NSLocationAlwaysUsageDescription</key>
 	<string>Love Plus uses your background location to continuously update your distance from your partner on the shared tracking map, even when the app is closed.</string>
 	<key>NSCameraUsageDescription</key>
-	<string>This app needs access to the camera to take OOTD photos.</string>
+	<string>Love Plus needs access to your camera so you can take OOTD photos and capture moments to share with your partner.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>This app needs access to the photo library to upload OOTD photos.</string>
+	<string>Love Plus needs access to your photo library so you can upload profile pictures, OOTD photos, and shared memories with your partner.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Love Plus needs access to your microphone so you can record and send private voice memos to your partner.</string>
+	<key>GIDClientID</key>
+	<string>446572633895-tbmqo8vpaeqom3plf3ljvd3b1jdn9pfi.apps.googleusercontent.com</string>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleTypeRole</key>
+			<string>Editor</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>com.googleusercontent.apps.446572633895-tbmqo8vpaeqom3plf3ljvd3b1jdn9pfi</string>
+			</array>
+		</dict>
+	</array>
+	<key>GADApplicationIdentifier</key>
+	<string>ca-app-pub-3940256099942544~1458002511</string>
 </dict>
 </plist>
-
-

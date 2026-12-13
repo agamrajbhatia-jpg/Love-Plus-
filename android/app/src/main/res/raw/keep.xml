@@ -1,3 +1,3 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources xmlns:tools="http://schemas.android.com/tools"
-    tools:keep="@string/default_web_client_id,@string/gcm_defaultSenderId,@string/google_api_key,@string/google_app_id"/>
+    tools:keep="@string/default_web_client_id,@string/gcm_defaultSenderId,@string/google_api_key,@string/google_app_id,@layout/status_widget_layout,@layout/scribble_widget_layout,@xml/status_widget_info,@xml/scribble_widget_info"/>
