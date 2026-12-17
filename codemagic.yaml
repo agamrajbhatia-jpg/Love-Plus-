@@ -8,7 +8,9 @@ workflows:
       # Team integrations > Developer Portal.
       app_store_connect: Code Magic Key
     environment:
-      flutter: stable
+      # Pinned: Flutter 3.47+ moves the Material and Cupertino widgets into
+      # separate packages, which this app hasn't been migrated to yet.
+      flutter: 3.44.9
       xcode: latest
       cocoapods: default
       # The code-signing group must hold a secret CERTIFICATE_PRIVATE_KEY
@@ -22,8 +24,12 @@ workflows:
       # This has to run before flutter pub get and pod install.
       - name: Turn off Swift Package Manager
         script: flutter config --no-enable-swift-package-manager
+      # pubspec.lock pins google_fonts 6.3.0 for Flutter 3.24 on the dev PC,
+      # but that version doesn't compile on newer Flutter, so upgrade it here.
       - name: Get Flutter packages
-        script: flutter pub get
+        script: |
+          flutter pub get
+          flutter pub upgrade google_fonts
       - name: Install pods
         script: |
           cd ios
