@@ -119,7 +119,7 @@ class MyApp extends StatelessWidget {
           brightness: Brightness.light,
         ),
         textTheme: GoogleFonts.poppinsTextTheme(),
-        pageTransitionsTheme: const PageTransitionsTheme(
+        pageTransitionsTheme: PageTransitionsTheme(
           builders: {
             TargetPlatform.android: CupertinoPageTransitionsBuilder(),
             TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
