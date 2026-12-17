@@ -6,7 +6,7 @@ workflows:
     integrations:
       # Must match the App Store Connect API key name saved in Codemagic under
       # Team integrations > Developer Portal.
-      app_store_connect: codemagic
+      app_store_connect: Code Magic Key
     environment:
       flutter: stable
       xcode: latest
