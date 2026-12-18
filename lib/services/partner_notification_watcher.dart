@@ -84,6 +84,31 @@ class PartnerNotificationWatcher {
     );
   }
 
+  /// When the push arrives first, it would otherwise be shown twice.
+  static const Duration _pushGrace = Duration(seconds: 20);
+
+  /// Called when a real push for [notifId] reached this phone.
+  static Future<void> markShown(String notifId) => _addShown([notifId]);
+
+  static Future<Set<String>> _shownIds() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.reload();
+    return (prefs.getStringList(_prefShownIds) ?? const <String>[]).toSet();
+  }
+
+  static Future<void> _addShown(Iterable<String> ids) async {
+    final add = ids.toList();
+    if (add.isEmpty) return;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.reload();
+    final list = (prefs.getStringList(_prefShownIds) ?? <String>[]).toList();
+    for (final id in add) {
+      if (!list.contains(id)) list.add(id);
+    }
+    final trimmed = list.length > 150 ? list.sublist(list.length - 150) : list;
+    await prefs.setStringList(_prefShownIds, trimmed);
+  }
+
   static Future<void> detach() async {
     await _sub?.cancel();
     _sub = null;
@@ -154,9 +179,10 @@ class PartnerNotificationWatcher {
       if (ms > lastSeen) lastSeen = ms;
 
       if (shown.contains(doc.id)) continue;
-      shown.add(doc.id);
-      if (data['recipientUid'] != uid) continue;
-      if (data['senderId'] == uid) continue;
+      if (data['recipientUid'] != uid || data['senderId'] == uid) {
+        shown.add(doc.id);
+        continue;
+      }
 
       final notification = data['notification'];
       final title = (notification is Map ? notification['title'] : null)?.toString() ??
@@ -169,13 +195,24 @@ class PartnerNotificationWatcher {
       fresh.add(_PartnerNote(doc.id, title, body, type));
     }
 
-    // Keep the dedupe list small.
-    final trimmed = shown.length > 150 ? shown.sublist(shown.length - 150) : shown;
-    await prefs.setStringList(_prefShownIds, trimmed);
     await prefs.setInt(_prefLastSeenMs, lastSeen);
+    await _addShown(shown.where((id) => !fresh.any((n) => n.id == id)));
 
-    if (silent) return;
-    for (final note in fresh) {
+    if (silent) {
+      await _addShown(fresh.map((n) => n.id));
+      return;
+    }
+
+    // The real push (when it's working) usually lands within a few seconds
+    // and marks the id as shown. Give it that chance before showing our own.
+    if (live && fresh.isNotEmpty) {
+      await Future<void>.delayed(_pushGrace);
+    }
+    final alreadyShown = await _shownIds();
+    final toShow = fresh.where((n) => !alreadyShown.contains(n.id)).toList();
+    await _addShown(fresh.map((n) => n.id));
+
+    for (final note in toShow) {
       // While the app is open the user already sees chat messages in it.
       if (live && _appInForeground && note.type == 'chat') continue;
       await NotificationService.showPartnerNotification(

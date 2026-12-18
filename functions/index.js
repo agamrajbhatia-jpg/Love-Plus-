@@ -78,99 +78,15 @@ async function getUser(uid) {
   return doc.exists ? doc.data() : null;
 }
 
-function partnerOf(coupleData, uid) {
-  return coupleData.user1 === uid ? coupleData.user2 : coupleData.user1;
-}
-
-exports.onNewMessage = functions.firestore
-  .document('couples/{coupleId}/messages/{messageId}')
-  .onCreate(async (snap, context) => {
-    const data = snap.data();
-    if (!data) return null;
-
-    const coupleId = context.params.coupleId;
-    const senderId = data.senderId;
-
-    const coupleDoc = await admin.firestore().collection('couples').doc(coupleId).get();
-    if (!coupleDoc.exists) return null;
-    const coupleData = coupleDoc.data();
-
-    // System messages (love letters) carry the real author in realSenderId.
-    const actualSenderId = senderId === 'system' ? data.realSenderId : senderId;
-    if (!actualSenderId) return null;
-    const receiverId = partnerOf(coupleData, actualSenderId);
-    if (!receiverId) return null;
-
-    const receiver = await getUser(receiverId);
-    if (!receiver || !receiver.fcmToken) return null;
-    const sender = await getUser(actualSenderId);
-    const senderName = (sender && sender.name) || 'Your partner';
-
-    let title;
-    let body;
-    if (senderId === 'system') {
-      title = '\u{1F48C} New Love Letter';
-      body = data.text || `${senderName} just posted a letter.`;
-    } else if (data.type === 'image') {
-      title = `\u{1F4F8} ${senderName} sent a photo`;
-      body = 'Tap to view';
-    } else if (data.type === 'video') {
-      title = `\u{1F3A5} ${senderName} sent a video`;
-      body = 'Tap to view';
-    } else {
-      title = `\u{1F4AC} New message from ${senderName}`;
-      body = data.text && data.text.length > 50 ? data.text.substring(0, 50) + '...' : (data.text || '');
-    }
-
-    const msgType = senderId === 'system' || data.type === 'love_board_post' ? 'memo' : 'chat';
-
-    await sendPush(receiver.fcmToken, {
-      title,
-      body,
-      data: { type: msgType, chatId: coupleId, senderId: actualSenderId },
-    });
-    return null;
-  });
-
-exports.onNewOotd = functions.firestore
-  .document('couples/{coupleId}/ootd/{uid}')
-  .onWrite(async (change, context) => {
-    if (!change.after.exists) return null;
-    const beforeData = change.before.data();
-    const afterData = change.after.data();
-
-    // Only a new upload (new timestamp), not hype/reaction updates.
-    if (
-      beforeData && beforeData.timestamp && afterData.timestamp &&
-      beforeData.timestamp.isEqual(afterData.timestamp)
-    ) {
-      return null;
-    }
-
-    const coupleId = context.params.coupleId;
-    const senderId = context.params.uid;
-
-    const coupleDoc = await admin.firestore().collection('couples').doc(coupleId).get();
-    if (!coupleDoc.exists) return null;
-    const receiverId = partnerOf(coupleDoc.data(), senderId);
-    if (!receiverId) return null;
-
-    const receiver = await getUser(receiverId);
-    if (!receiver || !receiver.fcmToken) return null;
-    const sender = await getUser(senderId);
-    const senderName = (sender && sender.name) || 'Your partner';
-
-    await sendPush(receiver.fcmToken, {
-      title: '\u{1F455} New Outfit of the Day!',
-      body: `${senderName} just posted their OOTD. Tap to check it out!`,
-      data: { type: 'ootd', chatId: coupleId, senderId },
-    });
-    return null;
-  });
+// Chat, OOTD and love-letter pushes come through notifications_queue (the app
+// writes one doc per push), so there are no separate message/OOTD triggers:
+// they would notify the partner twice.
 
 // The app writes one document here per push (status, scribble, chat, theme...).
 // Status and scribble pushes are what refresh the partner's widgets.
-exports.onNotificationQueue = functions.firestore
+exports.onNotificationQueue = functions
+  .region('europe-west2') // same region as the Firestore database
+  .firestore
   .document('notifications_queue/{id}')
   .onCreate(async (snap) => {
     const data = snap.data();

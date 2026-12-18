@@ -12,6 +12,7 @@ import 'package:timezone/data/latest_all.dart' as tz;
 import 'package:timezone/timezone.dart' as tz;
 import 'package:flutter_timezone/flutter_timezone.dart';
 import 'home_widget_service.dart';
+import 'partner_notification_watcher.dart';
 
 @pragma('vm:entry-point')
 Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
@@ -43,6 +44,12 @@ Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
     }
   } catch (e) {
     debugPrint("Direct background FCM widget update error: $e");
+  }
+
+  // The push got here: the free fallback watcher must not show it again.
+  final notifId = message.data['notifId']?.toString();
+  if (notifId != null && notifId.isNotEmpty) {
+    await PartnerNotificationWatcher.markShown(notifId);
   }
 
   // A push with a notification block is already shown by the system; only
@@ -102,6 +109,10 @@ class NotificationService {
 
     FirebaseMessaging.onMessage.listen((RemoteMessage message) {
       debugPrint("Foreground FCM message received: ${message.messageId}");
+      final notifId = message.data['notifId']?.toString();
+      if (notifId != null && notifId.isNotEmpty) {
+        unawaited(PartnerNotificationWatcher.markShown(notifId));
+      }
       try {
         final data = message.data;
         if (data['type'] == 'status' || data.containsKey('status_emoji') || data.containsKey('partner_status_emoji')) {
@@ -387,6 +398,16 @@ class NotificationService {
       final partnerData = partnerDoc.data();
       final String? partnerFcmToken = partnerData?['fcmToken'];
 
+      // One id for the couple copy and the push, so the partner's phone shows
+      // it once whether the push or the free fallback watcher gets there first.
+      final notifRef = coupleId != null
+          ? FirebaseFirestore.instance
+              .collection('couples')
+              .doc(coupleId)
+              .collection('notifications')
+              .doc()
+          : FirebaseFirestore.instance.collection('notifications_queue').doc();
+
       final Map<String, dynamic> payload = {
         'toToken': partnerFcmToken,
         'recipientUid': targetPartnerUid,
@@ -406,6 +427,7 @@ class NotificationService {
           'chatId': chatId ?? coupleId ?? '',
           'senderId': myUid,
           'click_action': 'FLUTTER_NOTIFICATION_CLICK',
+          'notifId': notifRef.id,
           if (extraData != null) ...extraData,
         },
         'android': {
@@ -418,16 +440,13 @@ class NotificationService {
       };
 
       if (coupleId != null) {
-        await FirebaseFirestore.instance
-            .collection('couples')
-            .doc(coupleId)
-            .collection('notifications')
-            .add(payload);
+        await notifRef.set(payload);
       }
 
       await FirebaseFirestore.instance
           .collection('notifications_queue')
-          .add(payload);
+          .doc(notifRef.id)
+          .set(payload);
 
       debugPrint("Dispatched push notification ($type) to partner $targetPartnerUid");
     } catch (e) {
