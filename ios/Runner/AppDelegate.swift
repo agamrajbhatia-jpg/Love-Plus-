@@ -18,3 +18,16 @@ import GoogleMaps
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
   }
 }
+
+// Under UIScene the window belongs to the scene, so AppDelegate.window is nil.
+// Older plugins (google_mobile_ads consent form, image_cropper) present from
+// UIApplication.shared.delegate.window, so point it at the scene's window.
+class SceneDelegate: FlutterSceneDelegate {
+  override func sceneDidBecomeActive(_ scene: UIScene) {
+    super.sceneDidBecomeActive(scene)
+    if let appDelegate = UIApplication.shared.delegate as? FlutterAppDelegate,
+       appDelegate.window == nil {
+      appDelegate.window = self.window
+    }
+  }
+}
