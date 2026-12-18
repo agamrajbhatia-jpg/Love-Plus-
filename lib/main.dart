@@ -20,6 +20,7 @@ import 'screens/splash_screen.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'services/notification_service.dart';
 import 'services/home_widget_service.dart';
+import 'services/widget_refresh_worker.dart';
 import 'services/ad_service.dart';
 import 'services/iap_service.dart';
 
@@ -29,6 +30,7 @@ void main() async {
   if (!kIsWeb) {
     try {
       await HomeWidgetService.init();
+      HomeWidgetService.watchAppResume();
     } catch (e) {
       debugPrint("HomeWidgetService init error: $e");
     }
@@ -59,6 +61,9 @@ void main() async {
 
     // Non-blocking async background services for instant startup UI
     unawaited(Future(() async {
+      // Android: refresh the home screen widgets every 15 min while the app is closed.
+      unawaited(WidgetRefreshWorker.schedule());
+
       try {
         await NotificationService.initialize();
         await NotificationService.requestPermissions();

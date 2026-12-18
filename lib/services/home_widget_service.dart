@@ -5,6 +5,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:home_widget/home_widget.dart';
@@ -310,6 +311,17 @@ class HomeWidgetService {
     }
   }
 
+  static _WidgetResumeObserver? _resumeObserver;
+
+  /// Main isolate only: whenever the app comes back to the foreground, fetch
+  /// the couple document once so the widgets catch up straight away, even if
+  /// Android paused the live listener while the app was in the background.
+  static void watchAppResume() {
+    if (kIsWeb || _resumeObserver != null) return;
+    _resumeObserver = _WidgetResumeObserver();
+    WidgetsBinding.instance.addObserver(_resumeObserver!);
+  }
+
   /// Background one-shot fetch of the latest `couples/{coupleId}` document
   /// (invoked from FCM background handler when the app is in background/closed).
   static Future<void> syncFromFirestoreInBackground() async {
@@ -323,10 +335,23 @@ class HomeWidgetService {
           currentUserUid.isEmpty) {
         return;
       }
+      // In a background isolate the signed-in user is restored asynchronously;
+      // reading before that fails the Firestore rules, so wait briefly for it.
+      if (FirebaseAuth.instance.currentUser == null) {
+        try {
+          await FirebaseAuth.instance
+              .authStateChanges()
+              .firstWhere((u) => u != null)
+              .timeout(const Duration(seconds: 8));
+        } catch (_) {
+          return;
+        }
+      }
       final doc = await FirebaseFirestore.instance
           .collection('couples')
           .doc(coupleId)
-          .get();
+          .get()
+          .timeout(const Duration(seconds: 20));
       if (doc.exists && doc.data() != null) {
         await processCoupleDocumentSnapshot(
           data: doc.data()!,
@@ -483,6 +508,19 @@ class HomeWidgetService {
       if (kIsWeb) return;
 
       if (_scribbleInFlightTs == incomingTimestamp) return;
+
+      // Already on the widget (e.g. a background refresh of an unchanged doc):
+      // skip rewriting the file so the widget doesn't flicker.
+      final storedTs = await HomeWidget.getWidgetData<int>(keyScribbleTimestamp);
+      final storedPath = await HomeWidget.getWidgetData<String>(keyScribbleImagePath);
+      if (storedTs == incomingTimestamp &&
+          storedPath != null &&
+          storedPath.isNotEmpty &&
+          await File(storedPath).exists()) {
+        _lastAppliedScribbleTimestamp = incomingTimestamp;
+        return;
+      }
+
       _scribbleInFlightTs = incomingTimestamp;
 
       final String? canvasColor = activeEntry['canvasColor']?.toString() ??
@@ -1064,6 +1102,19 @@ class HomeWidgetService {
       debugPrint('HomeWidgetService.renderIncomingPartnerScribble error: $e');
       return null;
     }
+  }
+}
+
+class _WidgetResumeObserver with WidgetsBindingObserver {
+  DateTime _lastSync = DateTime.fromMillisecondsSinceEpoch(0);
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed) return;
+    final now = DateTime.now();
+    if (now.difference(_lastSync) < const Duration(seconds: 5)) return;
+    _lastSync = now;
+    unawaited(HomeWidgetService.syncFromFirestoreInBackground());
   }
 }
 
