@@ -7,6 +7,7 @@ import 'package:workmanager/workmanager.dart';
 
 import '../firebase_options.dart';
 import 'home_widget_service.dart';
+import 'partner_notification_watcher.dart';
 
 /// Background refresh of the home screen widgets on Android.
 ///
@@ -51,7 +52,14 @@ void widgetRefreshDispatcher() {
       await HomeWidgetService.init();
       await HomeWidgetService.syncFromFirestoreInBackground();
     } catch (e) {
-      debugPrint('widgetRefreshDispatcher error: $e');
+      debugPrint('widgetRefreshDispatcher widget error: $e');
+    }
+    try {
+      // Same wake-up also posts any partner notifications that arrived while
+      // the app was closed (there is no server push without Cloud Functions).
+      await PartnerNotificationWatcher.checkInBackground();
+    } catch (e) {
+      debugPrint('widgetRefreshDispatcher notification error: $e');
     }
     // Always report success: a failed fetch just waits for the next period
     // instead of piling up retries.

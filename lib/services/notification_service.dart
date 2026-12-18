@@ -292,6 +292,52 @@ class NotificationService {
     }
   }
 
+  static bool _localPluginReady = false;
+
+  /// Shows a partner notification (chat, OOTD, letter, status, scribble...).
+  /// Safe to call from background isolates such as the WorkManager task.
+  static Future<void> showPartnerNotification({
+    required int id,
+    required String title,
+    required String body,
+  }) async {
+    try {
+      if (!_localPluginReady) {
+        const InitializationSettings settings = InitializationSettings(
+          android: AndroidInitializationSettings('@mipmap/launcher_icon'),
+          iOS: DarwinInitializationSettings(
+            requestAlertPermission: false,
+            requestBadgePermission: false,
+            requestSoundPermission: false,
+          ),
+        );
+        await _localNotificationsPlugin.initialize(settings);
+        _localPluginReady = true;
+      }
+      const NotificationDetails details = NotificationDetails(
+        android: AndroidNotificationDetails(
+          'loveplus_high_importance_channel',
+          'Love Plus Important Alerts',
+          channelDescription: 'High importance notifications for Love Plus messages, fits, and letters',
+          importance: Importance.max,
+          priority: Priority.high,
+          icon: '@mipmap/launcher_icon',
+          color: Color(0xFFFF4D6D),
+          playSound: true,
+          enableVibration: true,
+        ),
+        iOS: DarwinNotificationDetails(
+          presentAlert: true,
+          presentBadge: true,
+          presentSound: true,
+        ),
+      );
+      await _localNotificationsPlugin.show(id, title, body, details);
+    } catch (e) {
+      debugPrint('showPartnerNotification error: $e');
+    }
+  }
+
   static Future<void> sendLocalNotification(String title, String body) async {
     const AndroidNotificationDetails androidPlatformChannelSpecifics = AndroidNotificationDetails(
       'loveplus_high_importance_channel',

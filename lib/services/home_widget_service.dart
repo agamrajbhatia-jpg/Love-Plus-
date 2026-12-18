@@ -13,6 +13,8 @@ import 'package:path_provider/path_provider.dart';
 import 'package:path_provider_foundation/path_provider_foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'partner_notification_watcher.dart';
+
 /// A scribble received from the partner (bytes already saved to disk).
 class ReceivedScribble {
   final Uint8List bytes;
@@ -277,6 +279,8 @@ class HomeWidgetService {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(_prefActiveCoupleId, coupleId);
       await prefs.setString(_prefActiveUserUid, currentUserUid);
+      // Free (no Cloud Functions) partner notifications for this couple.
+      unawaited(PartnerNotificationWatcher.attach(coupleId: coupleId, uid: currentUserUid));
       _lastAppliedScribbleTimestamp ??=
           prefs.getInt('$_prefLastAppliedScribbleTs:$currentUserUid');
 
