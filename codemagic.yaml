@@ -19,6 +19,9 @@ workflows:
         - code-signing
       vars:
         BUNDLE_ID: com.agam.loveplus
+        # Home screen widget extension (ios/LovePlusWidgets). Both App IDs need
+        # the App Groups capability with group.com.agam.loveplus.
+        WIDGET_BUNDLE_ID: com.agam.loveplus.LovePlusWidgets
     scripts:
       # google_mobile_ads needs CocoaPods, so every plugin must use CocoaPods.
       # This has to run before flutter pub get and pod install.
@@ -42,11 +45,15 @@ workflows:
           fi
       - name: Set up keychain
         script: keychain initialize
-      # Finds or creates the distribution certificate and App Store profile
-      # for the bundle ID through the App Store Connect API key.
+      # Finds or creates the distribution certificate and App Store profiles
+      # for the app and its widget extension through the App Store Connect API
+      # key. use-profiles below then signs each target with its own profile.
       - name: Fetch signing files
         script: |
           app-store-connect fetch-signing-files "$BUNDLE_ID" \
+            --type IOS_APP_STORE \
+            --create
+          app-store-connect fetch-signing-files "$WIDGET_BUNDLE_ID" \
             --type IOS_APP_STORE \
             --create
       - name: Add certificate to keychain
@@ -59,7 +66,7 @@ workflows:
         script: |
           flutter build ipa --release \
             --build-name=1.0.8 \
-            --build-number=27 \
+            --build-number=28 \
             --export-options-plist=/Users/builder/export_options.plist
     artifacts:
       - build/ios/ipa/*.ipa

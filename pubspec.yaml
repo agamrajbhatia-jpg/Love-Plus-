@@ -1,7 +1,7 @@
 name: couple_app
 description: "A new Flutter project."
 publish_to: 'none'
-version: 1.0.8+27
+version: 1.0.8+28
 
 environment:
   sdk: ^3.4.0
@@ -43,6 +43,8 @@ dependencies:
   http: ^1.2.0
   shimmer: ^3.0.0
   path_provider: ^2.1.5
+  # iOS: App Group container path, so the widget extension can read scribble images.
+  path_provider_foundation: ^2.4.0
   cached_network_image: ^3.4.1
   record: ^6.2.1
   flutter_local_notifications: ^19.5.0

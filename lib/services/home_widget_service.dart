@@ -9,6 +9,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:home_widget/home_widget.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:path_provider_foundation/path_provider_foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// A scribble received from the partner (bytes already saved to disk).
@@ -38,6 +39,26 @@ class HomeWidgetService {
   static Future<bool?> _clearWidgetData(String key) {
     final clearValue = (!kIsWeb && Platform.isIOS) ? '' : null;
     return HomeWidget.saveWidgetData<String?>(key, clearValue);
+  }
+
+  /// Folder for scribble PNGs the native widget reads. On iOS the widget runs
+  /// in a separate extension process that cannot see the app's own sandbox, so
+  /// the file must live in the shared App Group container. Android keeps the
+  /// app support directory, which its widget provider can already read.
+  static Future<Directory> _scribbleDirectory() async {
+    if (!kIsWeb && Platform.isIOS) {
+      try {
+        final path = await PathProviderFoundation()
+            .getContainerPath(appGroupIdentifier: appGroupId);
+        if (path != null && path.isNotEmpty) {
+          final dir = Directory(path);
+          if (await dir.exists()) return dir;
+        }
+      } catch (e) {
+        debugPrint('HomeWidgetService._scribbleDirectory error: $e');
+      }
+    }
+    return getApplicationSupportDirectory();
   }
 
   // Widget identifiers for Android & iOS
@@ -185,7 +206,13 @@ class HomeWidgetService {
 
       final supportDir = await getApplicationSupportDirectory();
       final tempDir = await getTemporaryDirectory();
-      for (final dir in [supportDir, tempDir, Directory('${tempDir.path}/home_widget')]) {
+      final scribbleDir = await _scribbleDirectory();
+      for (final dir in [
+        supportDir,
+        if (scribbleDir.path != supportDir.path) scribbleDir,
+        tempDir,
+        Directory('${tempDir.path}/home_widget'),
+      ]) {
         if (!await dir.exists()) continue;
         for (final entity in dir.listSync()) {
           if (entity is! File) continue;
@@ -337,11 +364,34 @@ class HomeWidgetService {
       if (incomingScribble.value != null) return;
       final path = await HomeWidget.getWidgetData<String>(keyScribbleImagePath);
       if (path == null || path.isEmpty) return;
-      final file = File(path);
+      var file = File(path);
       final name = file.uri.pathSegments.isNotEmpty ? file.uri.pathSegments.last : '';
-      if (!_scribbleFileName.hasMatch(name) || !await file.exists()) return;
+      if (!_scribbleFileName.hasMatch(name)) return;
+      final scribbleDir = await _scribbleDirectory();
+      if (!await file.exists()) {
+        // iOS container paths can change between installs; look it up by name.
+        final byName = File('${scribbleDir.path}/$name');
+        if (!await byName.exists()) return;
+        file = byName;
+      }
       final bytes = await file.readAsBytes();
       if (bytes.isEmpty) return;
+      if (Platform.isIOS && file.parent.path != scribbleDir.path) {
+        // Older builds kept the scribble in the app sandbox, which the widget
+        // extension cannot read. Move it into the shared App Group folder.
+        final shared = File('${scribbleDir.path}/$name');
+        await shared.writeAsBytes(bytes, flush: true);
+        await HomeWidget.saveWidgetData<String>(keyScribbleImagePath, shared.path);
+        try {
+          await file.delete();
+        } catch (_) {}
+        await HomeWidget.updateWidget(
+          name: scribbleWidgetName,
+          androidName: scribbleWidgetAndroid,
+          qualifiedAndroidName: scribbleWidgetQualifiedAndroid,
+          iOSName: scribbleWidgetIOS,
+        );
+      }
       final sender = await HomeWidget.getWidgetData<String>(keyScribbleSenderName) ?? 'Partner';
       final myName = await HomeWidget.getWidgetData<String>(keyUser1Name) ??
           await HomeWidget.getWidgetData<String>(keyMyName);
@@ -470,7 +520,7 @@ class HomeWidgetService {
     String? pencilColor,
   }) async {
     if (kIsWeb) return;
-    final supportDir = await getApplicationSupportDirectory();
+    final supportDir = await _scribbleDirectory();
     final uniqueFileName = 'scribble_$timestamp.png';
 
     try {
@@ -692,7 +742,7 @@ class HomeWidgetService {
     }
     try {
       final Uint8List pngBytes = base64Decode(imageBase64);
-      final supportDir = await getApplicationSupportDirectory();
+      final supportDir = await _scribbleDirectory();
       final int timestamp = updatedAt ?? DateTime.now().millisecondsSinceEpoch;
       final uniqueFileName = 'scribble_$timestamp.png';
       final uniqueFile = File('${supportDir.path}/$uniqueFileName');
@@ -950,7 +1000,7 @@ class HomeWidgetService {
     _lastAppliedScribbleTimestamp = null;
     if (kIsWeb) return;
     try {
-      final supportDir = await getApplicationSupportDirectory();
+      final supportDir = await _scribbleDirectory();
       try {
         for (final entity in supportDir.listSync()) {
           if (entity is File) {
