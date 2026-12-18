@@ -46,15 +46,17 @@
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>Love Plus needs access to your location when the app is open to show your partner your live distance on the shared map.</string>
+	<string>Love Plus uses your location while the app is open to show you and your partner your live distance on your private shared map.</string>
 	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
-	<string>Love Plus uses your background location to continuously update your distance from your partner on the shared tracking map, even when the app is closed.</string>
+	<string>Love Plus shares your location with your partner on your private shared map so you can both see how far apart you are. It is only used while you use the app.</string>
 	<key>NSLocationAlwaysUsageDescription</key>
-	<string>Love Plus uses your background location to continuously update your distance from your partner on the shared tracking map, even when the app is closed.</string>
+	<string>Love Plus shares your location with your partner on your private shared map so you can both see how far apart you are. It is only used while you use the app.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>Love Plus needs access to your camera so you can take OOTD photos and capture moments to share with your partner.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Love Plus needs access to your photo library so you can upload profile pictures, OOTD photos, and shared memories with your partner.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>Love Plus saves photos you choose to keep, such as your Love Memo creations, to your photo library.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Love Plus needs access to your microphone so you can record and send private voice memos to your partner.</string>
 	<key>GIDClientID</key>
@@ -93,6 +95,8 @@
 			</array>
 		</dict>
 	</dict>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>remote-notification</string>

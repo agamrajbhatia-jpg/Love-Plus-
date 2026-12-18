@@ -13,6 +13,11 @@ class AdService {
   static bool isUserPremium = false;
   static bool _isMobileAdsInitialized = false;
 
+  /// Ads are off on iOS until the iOS app is approved in AdMob with its own
+  /// ad unit IDs: App Review rejects builds that serve Google test ads, and
+  /// personalised ads there would also need an App Tracking Transparency prompt.
+  static bool get adsEnabled => !kIsWeb && !Platform.isIOS;
+
   /// Global notifier tracking whether a banner ad is actively loaded and visible
   static final ValueNotifier<bool> isBannerVisible = ValueNotifier<bool>(false);
 
@@ -79,7 +84,7 @@ class AdService {
   /// and ensure MobileAds.instance.initialize() runs cleanly without letting UMP
   /// block or skip MobileAds if UMP fails, is unconfigured, or offline.
   static Future<void> initializeWithConsent() async {
-    if (kIsWeb) return;
+    if (!adsEnabled) return;
 
     // Pre-cache premium status from storage so ads are suppressed from launch
     await syncPremiumStatus();
@@ -129,6 +134,7 @@ class AdService {
     required void Function(Ad ad) onAdLoaded,
     required void Function(Ad ad, LoadAdError error) onAdFailedToLoad,
   }) {
+    if (!adsEnabled) return null;
     if (isUserPremium) {
       debugPrint('AdService: Suppressed BannerAd because user is Premium ✨');
       return null;
@@ -150,6 +156,7 @@ class AdService {
     required void Function(RewardedAd ad) onAdLoaded,
     required void Function(LoadAdError error) onAdFailedToLoad,
   }) {
+    if (!adsEnabled) return;
     if (isUserPremium) {
       debugPrint('AdService: Suppressed RewardedAd because user is Premium ✨');
       return;
@@ -166,6 +173,7 @@ class AdService {
 
   /// Check whether an ad should be displayed, considering premium subscription
   static Future<bool> shouldShowAd() async {
+    if (!adsEnabled) return false;
     await syncPremiumStatus();
     return !isUserPremium;
   }
@@ -190,6 +198,10 @@ class _LovePlusBannerAdWidgetState extends State<LovePlusBannerAdWidget> {
   }
 
   Future<void> _loadBanner() async {
+    if (!AdService.adsEnabled) {
+      AdService.isBannerVisible.value = false;
+      return;
+    }
     if (AdService.isUserPremium || await PremiumGateService.isPremium()) {
       AdService.isBannerVisible.value = false;
       return; // Skip loading banner ad for premium members

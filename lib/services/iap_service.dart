@@ -34,8 +34,12 @@ class IapService {
         },
       );
 
-      // Flush uncompleted transactions on startup so past stuck purchases never block checkout
-      final isAvailable = await InAppPurchase.instance.isAvailable();
+      // Flush uncompleted transactions on startup so past stuck purchases never block checkout.
+      // Not on iOS: StoreKit re-delivers unfinished transactions to the listener
+      // above by itself, and restoring at launch can pop an Apple ID sign-in
+      // prompt the user never asked for (App Review flags that).
+      final isAvailable = !kIsWeb && defaultTargetPlatform != TargetPlatform.iOS &&
+          await InAppPurchase.instance.isAvailable();
       if (isAvailable) {
         debugPrint("Global IapService: Checking and flushing uncompleted purchases...");
         await InAppPurchase.instance.restorePurchases();

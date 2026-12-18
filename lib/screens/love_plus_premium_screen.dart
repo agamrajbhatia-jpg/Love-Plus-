@@ -11,6 +11,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../services/ad_service.dart';
+import '../config/legal_links.dart';
 
 /// Extension to extract offerToken from SubscriptionOfferDetailsWrapper
 extension SubscriptionOfferDetailsWrapperOfferExtension on SubscriptionOfferDetailsWrapper {
@@ -50,6 +51,8 @@ class _LovePlusPremiumScreenState extends State<LovePlusPremiumScreen> {
   ProductDetails? _monthlyProduct;
   ProductDetails? _annualProduct;
   String? _lastDiagCode;
+
+  String get _storeName => Platform.isIOS ? 'The App Store' : 'Google Play';
 
   @override
   void initState() {
@@ -189,13 +192,15 @@ class _LovePlusPremiumScreenState extends State<LovePlusPremiumScreen> {
   Future<void> _handleBuy() async {
     if (_isPurchasing) return;
 
-    // Start 6-second failsafe timer immediately upon tapping
+    // Start failsafe timer immediately upon tapping. On iOS the App Store sheet
+    // stays open while the user confirms with Face ID or a password, so allow
+    // much longer there before giving up.
     _purchaseTimeoutTimer?.cancel();
-    _purchaseTimeoutTimer = Timer(const Duration(seconds: 6), () {
+    _purchaseTimeoutTimer = Timer(Duration(seconds: Platform.isIOS ? 120 : 6), () {
       if (mounted && _isPurchasing) {
         setState(() => _isPurchasing = false);
         _showBillingSnackBar(
-          'Google Play Store response timed out. Please check your network and Google Play account.',
+          "$_storeName didn't respond in time. Please check your connection and try again.",
         );
       }
     });
@@ -213,7 +218,7 @@ class _LovePlusPremiumScreenState extends State<LovePlusPremiumScreen> {
         if (mounted) {
           setState(() => _isPurchasing = false);
           _showBillingSnackBar(
-            'Google Play Store billing service is currently unavailable on this device (avail=false).',
+            '$_storeName purchases are currently unavailable on this device.',
           );
         }
         return;
@@ -237,7 +242,7 @@ class _LovePlusPremiumScreenState extends State<LovePlusPremiumScreen> {
           if (mounted) {
             setState(() => _isPurchasing = false);
             _showBillingSnackBar(
-              'Unable to load subscription details from Google Play (err=${response.error?.code}: ${response.error?.message}).',
+              'Unable to load subscription details from the store. Please try again.',
             );
           }
           return;
@@ -251,7 +256,7 @@ class _LovePlusPremiumScreenState extends State<LovePlusPremiumScreen> {
                 ? response.notFoundIDs.join(',')
                 : (_lastDiagCode ?? 'empty');
             _showBillingSnackBar(
-              'Subscriptions are temporarily unavailable (notFound=$notFound).',
+              'Subscriptions are temporarily unavailable. Please try again later.',
             );
           }
           return;
@@ -275,7 +280,7 @@ class _LovePlusPremiumScreenState extends State<LovePlusPremiumScreen> {
         _purchaseTimeoutTimer?.cancel();
         if (mounted) {
           setState(() => _isPurchasing = false);
-          _showBillingSnackBar('Selected subscription plan could not be resolved (unresolved=${_selectedPlanIndex == 0 ? 'monthly' : 'annual'}).');
+          _showBillingSnackBar('That plan is not available right now. Please try again later.');
         }
         return;
       }
@@ -296,7 +301,7 @@ class _LovePlusPremiumScreenState extends State<LovePlusPremiumScreen> {
         _purchaseTimeoutTimer?.cancel();
         if (mounted) {
           setState(() => _isPurchasing = false);
-          _showBillingSnackBar('Google Play could not start the checkout sheet (started=false, token=${offerToken != null ? 'present' : 'null'}).');
+          _showBillingSnackBar('$_storeName could not start the checkout. Please try again.');
         }
         return;
       }
@@ -305,7 +310,7 @@ class _LovePlusPremiumScreenState extends State<LovePlusPremiumScreen> {
       debugPrint("Error starting purchase: $e");
       if (mounted) {
         setState(() => _isPurchasing = false);
-        _showBillingSnackBar('An unexpected error occurred while launching checkout (err=$e).');
+        _showBillingSnackBar('Something went wrong while opening checkout. Please try again.');
       }
     }
   }
@@ -356,7 +361,7 @@ class _LovePlusPremiumScreenState extends State<LovePlusPremiumScreen> {
       final isAvailable = await _inAppPurchase.isAvailable();
       if (!isAvailable) {
         if (mounted) {
-          _showBillingSnackBar('Google Play billing service currently unavailable (avail=false).');
+          _showBillingSnackBar('$_storeName purchases are currently unavailable on this device.');
         }
         return;
       }
@@ -366,7 +371,7 @@ class _LovePlusPremiumScreenState extends State<LovePlusPremiumScreen> {
       }
     } catch (e) {
       if (mounted) {
-        _showBillingSnackBar('No active subscription found or restore error occurred (err=$e).');
+        _showBillingSnackBar("We couldn't restore your purchases. Please try again.");
       }
     } finally {
       if (mounted) {
@@ -677,7 +682,7 @@ class _LovePlusPremiumScreenState extends State<LovePlusPremiumScreen> {
                                 index: 1,
                                 title: 'Annual',
                                 price: _annualPrice,
-                                subtext: '£2.50 / month',
+                                subtext: 'Billed yearly',
                                 badge: 'BEST VALUE',
                               ),
                             ),
@@ -741,6 +746,17 @@ class _LovePlusPremiumScreenState extends State<LovePlusPremiumScreen> {
 
                         const SizedBox(height: 16),
 
+                        // Auto-renewing subscription disclosure (App Store Guideline 3.1.2)
+                        Text(
+                          Platform.isIOS
+                              ? 'Payment is charged to your Apple ID account at confirmation of purchase. The subscription renews automatically at the price shown unless it is cancelled at least 24 hours before the end of the current period. You can manage or cancel it in your App Store account settings.'
+                              : 'The subscription renews automatically at the price shown unless cancelled at least 24 hours before the end of the current period. You can manage or cancel it in your Google Play account settings.',
+                          textAlign: TextAlign.center,
+                          style: GoogleFonts.poppins(color: Colors.white38, fontSize: 10, height: 1.4),
+                        ),
+
+                        const SizedBox(height: 10),
+
                         // Legal & Restore Links
                         Wrap(
                           alignment: WrapAlignment.center,
@@ -762,20 +778,20 @@ class _LovePlusPremiumScreenState extends State<LovePlusPremiumScreen> {
                             ),
                             const Text('•', style: TextStyle(color: Colors.white30, fontSize: 11)),
                             TextButton(
-                              onPressed: () => _launchUrl('https://coupleapp.com/terms'),
+                              onPressed: () => _launchUrl(kTermsOfUseUrl),
                               style: TextButton.styleFrom(
                                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                                 minimumSize: Size.zero,
                                 tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                               ),
                               child: Text(
-                                'Terms of Service',
+                                'Terms of Use (EULA)',
                                 style: GoogleFonts.poppins(color: Colors.white60, fontSize: 11),
                               ),
                             ),
                             const Text('•', style: TextStyle(color: Colors.white30, fontSize: 11)),
                             TextButton(
-                              onPressed: () => _launchUrl('https://coupleapp.com/privacy'),
+                              onPressed: () => _launchUrl(kPrivacyPolicyUrl),
                               style: TextButton.styleFrom(
                                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                                 minimumSize: Size.zero,

@@ -20,6 +20,7 @@ import '../widgets/love_plus_paywall_modal.dart';
 import '../services/ad_service.dart';
 import '../services/auth_service.dart';
 import 'report_feedback_screen.dart';
+import '../config/legal_links.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -901,7 +902,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           '• Live Radar & Distance: Requires location permissions enabled on both devices to stream real-time distance and battery metrics.\n'
                           '• Syncing & Chat: Make sure both partners have an active internet connection for real-time Firestore updates.\n'
                           '• Notifications: Push notifications are powered by high-priority background channels. Keep app notifications enabled in system settings.\n\n'
-                          'For further inquiries or account help, email our team at support@coupleapp.com.',
+                          'For further inquiries or account help, email our team at $kSupportEmail.',
                           style: GoogleFonts.poppins(color: Colors.white70, fontSize: 14, height: 1.55),
                         ),
                         const SizedBox(height: 20),
@@ -1198,8 +1199,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
                     // Premium Card with Light-Pink Glassmorphic Look (Zero Yellow)
                     if (!_isPremium) ...[
-                      Opacity(opacity: 0.75, child: GestureDetector(
-                        onTap: _showPremiumComingSoon,
+                      Opacity(opacity: Platform.isIOS ? 1.0 : 0.75, child: GestureDetector(
+                        onTap: Platform.isIOS ? _openPaywall : _showPremiumComingSoon,
                         child: ClipRRect(
                           borderRadius: BorderRadius.circular(22),
                           child: BackdropFilter(
@@ -1286,6 +1287,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                                 letterSpacing: -0.2,
                                               ),
                                             ),
+                                            if (!Platform.isIOS)
                                             Container(
                                               padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
                                               decoration: BoxDecoration(
@@ -1440,13 +1442,31 @@ class _SettingsScreenState extends State<SettingsScreen> {
                               ),
                               _buildDivider(),
                               _buildSettingTile(
+                                icon: Icons.privacy_tip_rounded,
+                                iconColor: const Color(0xFF4DA3FF),
+                                iconBgColor: const Color(0xFF4DA3FF).withOpacity(0.15),
+                                title: 'Privacy Policy',
+                                onTap: () => launchUrl(Uri.parse(kPrivacyPolicyUrl),
+                                    mode: LaunchMode.externalApplication),
+                              ),
+                              _buildDivider(),
+                              _buildSettingTile(
+                                icon: Icons.description_rounded,
+                                iconColor: const Color(0xFF9AA7FF),
+                                iconBgColor: const Color(0xFF9AA7FF).withOpacity(0.15),
+                                title: 'Terms of Use',
+                                onTap: () => launchUrl(Uri.parse(kTermsOfUseUrl),
+                                    mode: LaunchMode.externalApplication),
+                              ),
+                              _buildDivider(),
+                              _buildSettingTile(
                                 icon: Icons.star_rounded,
                                 iconColor: const Color(0xFFFFB800),
                                 iconBgColor: const Color(0xFFFFB800).withOpacity(0.15),
                                 title: 'Rate Love Plus',
                                 onTap: () async {
                                   final Uri url =
-                                      Uri.parse('https://play.google.com/store/apps/details?id=com.agam.loveplus');
+                                      Uri.parse(Platform.isIOS ? kAppStoreReviewUrl : kPlayStoreUrl);
                                   if (!await launchUrl(url, mode: LaunchMode.externalApplication)) {
                                     debugPrint('Could not launch URL');
                                   }
@@ -1459,8 +1479,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                 iconBgColor: const Color(0xFFA855F7).withOpacity(0.15),
                                 title: 'Share Love Plus',
                                 onTap: () {
+                                  // iPad needs an anchor for the share popover or it throws.
+                                  final size = MediaQuery.of(context).size;
                                   Share.share(
-                                    'Join me on Love Plus! Connect with me here: https://play.google.com/store/apps/details?id=com.agam.loveplus',
+                                    'Join me on Love Plus! Connect with me here: ${Platform.isIOS ? kAppStoreUrl : kPlayStoreUrl}',
+                                    sharePositionOrigin: Rect.fromLTWH(0, 0, size.width, size.height / 2),
                                   );
                                 },
                               ),

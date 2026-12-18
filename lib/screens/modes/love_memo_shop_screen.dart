@@ -193,7 +193,7 @@ class _LoveMemoShopScreenState extends State<LoveMemoShopScreen> with TickerProv
       print('API Error: $e');
       if (mounted) {
         setState(() => _isGenerating = false);
-        _showError('Generation failed: $e');
+        _showError("We couldn't create your Love Memo right now. Please try again in a little while.");
       }
     }
   }

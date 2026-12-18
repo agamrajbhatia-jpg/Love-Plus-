@@ -3,6 +3,7 @@ import 'package:firebase_core/firebase_core.dart';
 import '../firebase_options.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -117,8 +118,11 @@ class NotificationService {
   }
 
   static Future<void> requestPermissions() async {
-    // Explicitly request for Android 13+ as per user requirement
-    await Permission.notification.request();
+    // Explicitly request for Android 13+ as per user requirement.
+    // On iOS the Firebase Messaging request below shows the system prompt.
+    if (defaultTargetPlatform == TargetPlatform.android) {
+      await Permission.notification.request();
+    }
 
     FirebaseMessaging messaging = FirebaseMessaging.instance;
     await messaging.requestPermission(
