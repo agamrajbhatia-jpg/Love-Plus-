@@ -81,6 +81,7 @@
 		F1A000000000000000000001 /* LovePlusWidgets.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = LovePlusWidgets.swift; sourceTree = "<group>"; };
 		F1A000000000000000000002 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		F1A000000000000000000003 /* LovePlusWidgets.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = LovePlusWidgets.entitlements; sourceTree = "<group>"; };
+		F1A000000000000000000013 /* LovePlusWidgets.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = LovePlusWidgets.xcconfig; sourceTree = "<group>"; };
 		F1A000000000000000000004 /* LovePlusWidgetsExtension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = LovePlusWidgetsExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
@@ -674,7 +675,7 @@
 		};
 		F1A000000000000000000010 /* Debug */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = 9740EEB21CF90195004384FC /* Debug.xcconfig */;
+			baseConfigurationReference = F1A000000000000000000013 /* LovePlusWidgets.xcconfig */;
 			buildSettings = {
 				APPLICATION_EXTENSION_API_ONLY = YES;
 				CLANG_ENABLE_MODULES = YES;
@@ -702,7 +703,7 @@
 		};
 		F1A000000000000000000011 /* Release */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = 7AFA3C8E1D35360C0083082E /* Release.xcconfig */;
+			baseConfigurationReference = F1A000000000000000000013 /* LovePlusWidgets.xcconfig */;
 			buildSettings = {
 				APPLICATION_EXTENSION_API_ONLY = YES;
 				CLANG_ENABLE_MODULES = YES;
@@ -728,7 +729,7 @@
 		};
 		F1A000000000000000000012 /* Profile */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = 7AFA3C8E1D35360C0083082E /* Release.xcconfig */;
+			baseConfigurationReference = F1A000000000000000000013 /* LovePlusWidgets.xcconfig */;
 			buildSettings = {
 				APPLICATION_EXTENSION_API_ONLY = YES;
 				CLANG_ENABLE_MODULES = YES;

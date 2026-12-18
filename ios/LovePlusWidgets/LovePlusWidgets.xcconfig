@@ -1,0 +1,8 @@
+// Build settings for the widget extension.
+//
+// Do NOT base this target on Flutter/Debug.xcconfig or Flutter/Release.xcconfig:
+// during the build, Flutter adds the Pods-Runner xcconfig to those files, and
+// its linker flags make the extension link the plugin frameworks without
+// Flutter.framework ("Undefined symbol: _OBJC_CLASS_$_FlutterMethodChannel").
+// Only Generated.xcconfig is needed, for FLUTTER_BUILD_NAME / FLUTTER_BUILD_NUMBER.
+#include? "../Flutter/Generated.xcconfig"
