@@ -32,6 +32,14 @@ class HomeWidgetService {
 
   static const String appGroupId = 'group.com.agam.loveplus';
 
+  /// Clears a widget value. On iOS, home_widget 0.7.0 stores Dart null as NSNull
+  /// in UserDefaults, which throws an uncatchable native exception and kills the
+  /// app, so iOS gets an empty string instead. Android removes the key as before.
+  static Future<bool?> _clearWidgetData(String key) {
+    final clearValue = (!kIsWeb && Platform.isIOS) ? '' : null;
+    return HomeWidget.saveWidgetData<String?>(key, clearValue);
+  }
+
   // Widget identifiers for Android & iOS
   static const String androidPackageName = 'com.agam.loveplus';
   static const String statusWidgetName = 'StatusWidgetProvider';
@@ -198,8 +206,8 @@ class HomeWidgetService {
         } catch (_) {}
       }
 
-      await HomeWidget.saveWidgetData<String?>(keyScribbleImagePath, null);
-      await HomeWidget.saveWidgetData<String?>(keyRenderedScribbleWidget, null);
+      await _clearWidgetData(keyScribbleImagePath);
+      await _clearWidgetData(keyRenderedScribbleWidget);
       await HomeWidget.saveWidgetData<String?>('scribble_sender_name', 'Partner');
       await HomeWidget.saveWidgetData<String?>('scribble_sender_text', 'Partner');
       await HomeWidget.saveWidgetData<int?>(keyScribbleTimestamp, 0);
@@ -958,15 +966,15 @@ class HomeWidgetService {
           ? partnerName.trim()
           : 'Partner';
 
-      await HomeWidget.saveWidgetData<String?>(keyScribbleImagePath, null);
+      await _clearWidgetData(keyScribbleImagePath);
       await HomeWidget.saveWidgetData<String?>(keyScribbleSenderName, cleanPartner);
       await HomeWidget.saveWidgetData<String?>(keyScribbleSender, cleanPartner);
-      await HomeWidget.saveWidgetData<String?>('scribble_canvas_color', null);
-      await HomeWidget.saveWidgetData<String?>('canvasColor', null);
-      await HomeWidget.saveWidgetData<String?>('bgColor', null);
-      await HomeWidget.saveWidgetData<String?>('scribble_pencil_color', null);
-      await HomeWidget.saveWidgetData<String?>('pencilColor', null);
-      await HomeWidget.saveWidgetData<String?>('strokeColor', null);
+      await _clearWidgetData('scribble_canvas_color');
+      await _clearWidgetData('canvasColor');
+      await _clearWidgetData('bgColor');
+      await _clearWidgetData('scribble_pencil_color');
+      await _clearWidgetData('pencilColor');
+      await _clearWidgetData('strokeColor');
       await HomeWidget.saveWidgetData<int?>('scribble_updated_at', 0);
       await HomeWidget.saveWidgetData<int?>(keyScribbleTimestamp, 0);
 
