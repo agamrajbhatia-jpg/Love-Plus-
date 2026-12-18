@@ -45,7 +45,11 @@ Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
     debugPrint("Direct background FCM widget update error: $e");
   }
 
-  await NotificationService.showBackgroundNotification(message);
+  // A push with a notification block is already shown by the system; only
+  // data-only pushes need a local notification, or the user sees two.
+  if (message.notification == null) {
+    await NotificationService.showBackgroundNotification(message);
+  }
   try {
     await HomeWidgetService.init();
     await HomeWidgetService.syncFromFirestoreInBackground();
@@ -113,7 +117,18 @@ class NotificationService {
           );
         }
       } catch (_) {}
-      _showNotification(message);
+      // Partner's scribble or status while the app is open: refresh the
+      // widgets from Firestore straight away too.
+      final type = message.data['type']?.toString();
+      if (type == 'scribble' || type == 'status') {
+        HomeWidgetService.syncFromFirestoreInBackground();
+      }
+      // iOS already shows foreground pushes (see the presentation options
+      // above), so a local copy would be a duplicate there.
+      if (defaultTargetPlatform != TargetPlatform.iOS ||
+          message.notification == null) {
+        _showNotification(message);
+      }
     });
   }
 
