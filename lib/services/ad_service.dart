@@ -20,11 +20,11 @@ class AdService {
   // ---------------------------------------------------------------------------
 
   /// Monetization > Apps > Love Plus > Android "Game ID" (digits only).
-  static const String unityAndroidGameId = '';
+  static const String unityAndroidGameId = '800542984';
 
-  /// Monetization > Ad Units: the Android banner ad unit ("Banner_Android"
+  /// Monetization > Ad Units: the Android banner ad unit ("BP_Banner_Android"
   /// unless you renamed it).
-  static const String unityAndroidBannerId = 'Banner_Android';
+  static const String unityAndroidBannerId = 'BP_Banner_Android';
 
   /// Check if the current user is premium (and therefore should see no ads)
   static bool isUserPremium = false;
