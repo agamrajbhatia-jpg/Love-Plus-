@@ -31,16 +31,14 @@
 	<key>UISupportedInterfaceOrientations</key>
 	<array>
 		<string>UIInterfaceOrientationPortrait</string>
-		<string>UIInterfaceOrientationLandscapeLeft</string>
-		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
 	<key>UISupportedInterfaceOrientations~ipad</key>
 	<array>
 		<string>UIInterfaceOrientationPortrait</string>
 		<string>UIInterfaceOrientationPortraitUpsideDown</string>
-		<string>UIInterfaceOrientationLandscapeLeft</string>
-		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
+	<key>UIRequiresFullScreen</key>
+	<true/>
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
@@ -56,7 +54,7 @@
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Love Plus needs access to your photo library so you can upload profile pictures, OOTD photos, and shared memories with your partner.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
-	<string>Love Plus saves photos you choose to keep, such as your Love Memo creations, to your photo library.</string>
+	<string>Love Plus saves photos you choose to keep, such as your OOTD looks and shared memories, to your photo library.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Love Plus needs access to your microphone so you can record and send private voice memos to your partner.</string>
 	<key>GIDClientID</key>
