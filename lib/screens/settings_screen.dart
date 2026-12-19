@@ -1,5 +1,6 @@
 import 'dart:ui' as ui;
 import 'dart:math' as math;
+import '../config/features.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -1179,6 +1180,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
                       // PREMIUM PERKS
                       _buildSection('PREMIUM PERKS', [
+                        if (Features.aiPhotoEditor)
                         _buildSettingTile(
                           icon: Icons.auto_awesome_rounded,
                           color: _roseGold,
@@ -1696,7 +1698,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     _roseGoldText('Love Plus Premium', _serif(size: 21, weight: FontWeight.w700, spacing: -0.5)),
                     const SizedBox(height: 3),
                     Text(
-                      'Unlimited AI, no game cooldowns and fewer ads, for the two of you.',
+                      Features.aiPhotoEditor
+                          ? 'Unlimited AI, no game cooldowns and fewer ads, for the two of you.'
+                          : 'No game cooldowns and fewer ads, for the two of you.',
                       style: GoogleFonts.outfit(color: Colors.white70, fontSize: 12, height: 1.4),
                     ),
                   ],

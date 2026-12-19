@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 import 'dart:ui' as ui;
+import '../config/features.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:in_app_purchase/in_app_purchase.dart';
@@ -594,7 +595,9 @@ class _LovePlusPremiumScreenState extends State<LovePlusPremiumScreen> {
                                   ),
                                   const SizedBox(height: 6),
                                   Text(
-                                    'Supercharge your connection with infinite AI creations, zero waiting time & fewer ads',
+                                    Features.aiPhotoEditor
+                                        ? 'Supercharge your connection with infinite AI creations, zero waiting time & fewer ads'
+                                        : 'Supercharge your connection with zero waiting time & fewer ads',
                                     textAlign: TextAlign.center,
                                     style: GoogleFonts.poppins(
                                       fontSize: 12.5,
@@ -626,6 +629,7 @@ class _LovePlusPremiumScreenState extends State<LovePlusPremiumScreen> {
                         const SizedBox(height: 10),
 
                         // 3 Core Perks inside frosted glass feature tiles
+                        if (Features.aiPhotoEditor) ...[
                         _buildGlassFeatureTile(
                           icon: Icons.auto_awesome_rounded,
                           iconGradient: const [Color(0xFFFF2A6D), Color(0xFFFF7597)],
@@ -633,6 +637,7 @@ class _LovePlusPremiumScreenState extends State<LovePlusPremiumScreen> {
                           subtitle: 'Create infinite photo memos & memories from the Love Memo shop without limits.',
                         ),
                         const SizedBox(height: 10),
+                        ],
                         _buildGlassFeatureTile(
                           icon: Icons.sports_esports_rounded,
                           iconGradient: const [Color(0xFFC026D3), Color(0xFFE056FD)],

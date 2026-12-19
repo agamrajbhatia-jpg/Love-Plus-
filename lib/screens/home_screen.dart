@@ -21,6 +21,7 @@ import '../services/ad_service.dart';
 import '../widgets/feature_walkthrough_modal.dart';
 import '../widgets/edit_nickname_dialog.dart';
 import '../widgets/whats_new_dialog.dart';
+import '../config/features.dart';
 
 /// Standalone, RepaintBoundary-isolated background gradient widget that smoothly
 /// transitions between the Love Plus rose-pink palette and the velvety Deep Berry /
@@ -130,15 +131,23 @@ class _HomeScreenState extends State<HomeScreen> {
   bool isNavCollapsed = false;
   bool _isPremium = false;
 
-  late final List<Widget> _modes = const [
-    RepaintBoundary(child: OOTDScreen()),
-    RepaintBoundary(child: LocationScreen()),
-    RepaintBoundary(child: DatesScreen()),
-    RepaintBoundary(child: LoveMemoShopScreen()),
-    RepaintBoundary(child: GameZoneScreen()),
-    RepaintBoundary(child: LoveBoardScreen()),
-    RepaintBoundary(child: WidgetsHubScreen()),
+  // Logical tab indexes stay 0..6 on every platform. On iOS the AI photo
+  // editor (index 3) is not built and has no nav item.
+  late final List<Widget> _modes = [
+    const RepaintBoundary(child: OOTDScreen()),
+    const RepaintBoundary(child: LocationScreen()),
+    const RepaintBoundary(child: DatesScreen()),
+    Features.aiPhotoEditor
+        ? const RepaintBoundary(child: LoveMemoShopScreen())
+        : const SizedBox.shrink(),
+    const RepaintBoundary(child: GameZoneScreen()),
+    const RepaintBoundary(child: LoveBoardScreen()),
+    const RepaintBoundary(child: WidgetsHubScreen()),
   ];
+
+  /// Logical tab index shown at each nav bar position.
+  late final List<int> _navTabs =
+      Features.aiPhotoEditor ? const [0, 1, 2, 3, 4, 5, 6] : const [0, 1, 2, 4, 5, 6];
 
   @override
   void initState() {
@@ -410,8 +419,9 @@ class _HomeScreenState extends State<HomeScreen> {
                             splashFactory: NoSplash.splashFactory,
                           ),
                           child: BottomNavigationBar(
-                            currentIndex: _currentIndex,
-                            onTap: (index) {
+                            currentIndex: _navTabs.indexOf(_currentIndex).clamp(0, _navTabs.length - 1),
+                            onTap: (position) {
+                              final index = _navTabs[position];
                               if (_currentIndex == index) return;
                               setState(() {
                                 _currentIndex = index;
@@ -448,6 +458,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                 activeIcon: _buildGlowingIcon(Icons.calendar_month),
                                 label: 'Dates',
                               ),
+                              if (Features.aiPhotoEditor)
                               BottomNavigationBarItem(
                                 icon: const Icon(Icons.shopping_bag_outlined, color: Colors.white, size: 26),
                                 activeIcon: _buildGlowingIcon(Icons.shopping_bag_outlined),
