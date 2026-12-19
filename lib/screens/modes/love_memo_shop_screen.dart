@@ -17,6 +17,7 @@ import '../../providers/app_state.dart';
 import '../../services/open_router_service.dart';
 import '../../services/premium_gate_service.dart';
 import '../../services/firebase_gate_service.dart';
+import '../../services/ad_service.dart';
 import '../premium_benefits_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../widgets/bouncing_button.dart';
@@ -280,9 +281,10 @@ class _LoveMemoShopScreenState extends State<LoveMemoShopScreen> with TickerProv
         children: [
           _buildAnimatedBackground(),
           SafeArea(
-            child: SingleChildScrollView(
+            child: BannerAwareBottom(
+              builder: (context, bannerInset, _) => SingleChildScrollView(
               physics: const BouncingScrollPhysics(),
-              padding: const EdgeInsets.only(left: 20, right: 20, top: 10, bottom: 120),
+              padding: EdgeInsets.only(left: 20, right: 20, top: 10, bottom: 120 + bannerInset),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -316,6 +318,7 @@ class _LoveMemoShopScreenState extends State<LoveMemoShopScreen> with TickerProv
                   _buildImageOutput(),
                 ],
               ),
+            ),
             ),
           ),
         ],

@@ -14,6 +14,7 @@ import 'package:path_provider_foundation/path_provider_foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'partner_notification_watcher.dart';
+import '../utils/firestore_image.dart';
 
 /// A scribble received from the partner (bytes already saved to disk).
 class ReceivedScribble {
@@ -1418,8 +1419,8 @@ class NativeStatusWidgetCard extends StatelessWidget {
                 ),
                 child: ClipOval(
                   child: showNetworkPhoto
-                      ? Image.network(
-                          photoUrl,
+                      ? Image(
+                          image: appImageProvider(photoUrl),
                           fit: BoxFit.cover,
                           errorBuilder: (_, __, ___) => _buildInitialCircle(initial),
                         )

@@ -13,6 +13,7 @@ import '../../widgets/bouncing_button.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:provider/provider.dart';
 import '../../providers/app_state.dart';
+import '../../services/ad_service.dart';
 
 class DatesScreen extends StatefulWidget {
   const DatesScreen({super.key});
@@ -612,8 +613,9 @@ class _DatesScreenState extends State<DatesScreen> with TickerProviderStateMixin
           // Main Content
           SafeArea(
             bottom: false,
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.only(left: 24.0, right: 24.0, top: 40.0, bottom: 120.0),
+            child: BannerAwareBottom(
+              builder: (context, bannerInset, _) => SingleChildScrollView(
+              padding: EdgeInsets.only(left: 24.0, right: 24.0, top: 40.0, bottom: 120.0 + bannerInset),
               physics: const BouncingScrollPhysics(),
               child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -665,11 +667,15 @@ class _DatesScreenState extends State<DatesScreen> with TickerProviderStateMixin
             ),
           ),
           ),
-          
+          ),
+
           if (_isFirstTime) _buildOnboardingOverlay(),
         ],
       ),
-      floatingActionButton: _isFirstTime ? null : _buildPremiumFAB(),
+      // Lifted above the bottom nav bar, and above the banner ad when it shows.
+      floatingActionButton: _isFirstTime
+          ? null
+          : BannerAwareBottom.padding(bottom: 90.0, child: _buildPremiumFAB()),
     );
   }
 

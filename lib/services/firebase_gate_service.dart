@@ -75,6 +75,20 @@ class FirebaseGateService {
     }, SetOptions(merge: true));
   }
 
+  /// Clears only the 5-minute cooldown for [gameName] (after a rewarded ad).
+  /// The play count is left alone, so the daily free limit still applies.
+  static Future<void> clearGameCooldown(String gameName, String coupleId, String userId) async {
+    final dateStr = _getDateString();
+    final docId = "${dateStr}_${getSafeGameName(gameName)}_$userId";
+
+    await FirebaseFirestore.instance
+        .collection('couples')
+        .doc(coupleId)
+        .collection('daily_limits')
+        .doc(docId)
+        .set({'lastPlayedAt': FieldValue.delete()}, SetOptions(merge: true));
+  }
+
   static Future<bool> checkPhotoAccess(String coupleId, String userId) async {
     final isPremium = await PremiumGateService.isPremium();
     final maxAllowed = isPremium ? 5 : 1;

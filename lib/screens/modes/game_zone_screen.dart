@@ -20,6 +20,7 @@ import '../games/ranking_date_ideas_screen.dart';
 import '../games/visual_custom_deck_creator_screen.dart';
 import '../games/play_custom_game_screen.dart';
 import '../../services/firebase_gate_service.dart';
+import '../../services/ad_service.dart';
 
 class GameZoneScreen extends StatefulWidget {
   const GameZoneScreen({super.key});
@@ -55,7 +56,15 @@ class _GameZoneScreenState extends State<GameZoneScreen> {
           isScrollControlled: true,
           builder: (context) {
             final now = DateTime.now();
-            return _CooldownBottomSheet(lastPlayedAt: response.lastPlayedAt ?? now);
+            return _CooldownBottomSheet(
+              lastPlayedAt: response.lastPlayedAt ?? now,
+              onAdWatched: () async {
+                // Only the cooldown is cleared; re-running the gate keeps the
+                // daily free limit (Premium lock) in force.
+                await FirebaseGateService.clearGameCooldown(gameName, coupleId, uid);
+                if (mounted) await _handleGameTap(gameName, action);
+              },
+            );
           }
         );
       }
@@ -677,9 +686,10 @@ class _GameZoneScreenState extends State<GameZoneScreen> {
     return SafeArea(
       child: Stack(
         children: [
-          SingleChildScrollView(
+          BannerAwareBottom(
+            builder: (context, bannerInset, _) => SingleChildScrollView(
             physics: const BouncingScrollPhysics(),
-            padding: const EdgeInsets.only(top: 80, left: 20, right: 20, bottom: 120),
+            padding: EdgeInsets.only(top: 80, left: 20, right: 20, bottom: 120 + bannerInset),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -954,6 +964,7 @@ class _GameZoneScreenState extends State<GameZoneScreen> {
               ],
             ),
           ),
+          ),
           // Persistent Scoreboard Widget
           Positioned(
             top: 10,
@@ -1077,8 +1088,8 @@ class _GameCard extends StatelessWidget {
               return SafeArea(
                 child: Align(
                   alignment: Alignment.bottomCenter,
-                  child: Padding(
-                    padding: const EdgeInsets.only(bottom: 120.0),
+                  child: BannerAwareBottom.padding(
+                    bottom: 120.0,
                     child: Material(
                       color: Colors.transparent,
                       child: Container(
@@ -1183,20 +1194,69 @@ class _GameCard extends StatelessWidget {
 
 class _CooldownBottomSheet extends StatefulWidget {
   final DateTime lastPlayedAt;
-  const _CooldownBottomSheet({required this.lastPlayedAt});
+  final Future<void> Function()? onAdWatched;
+  const _CooldownBottomSheet({required this.lastPlayedAt, this.onAdWatched});
   @override
   _CooldownBottomSheetState createState() => _CooldownBottomSheetState();
 }
 
 class _CooldownBottomSheetState extends State<_CooldownBottomSheet> {
   Timer? _timer;
+  bool _showingAd = false;
+
+  bool get _canWatchAd =>
+      widget.onAdWatched != null && AdService.adsEnabled && !AdService.isUserPremium;
 
   @override
   void initState() {
     super.initState();
+    if (_canWatchAd) AdService.loadRewarded();
     _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
       if (mounted) setState(() {});
     });
+  }
+
+  Future<void> _watchAdToSkip() async {
+    if (_showingAd) return;
+    setState(() => _showingAd = true);
+    final rewarded = await AdService.showRewarded();
+    if (!mounted) return;
+    setState(() => _showingAd = false);
+    if (rewarded) {
+      final onAdWatched = widget.onAdWatched!;
+      Navigator.pop(context);
+      await onAdWatched();
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Watch the full ad to skip the timer')),
+      );
+    }
+  }
+
+  Widget _buildWatchAdButton() {
+    return ValueListenableBuilder<bool>(
+      valueListenable: AdService.isRewardedReady,
+      builder: (context, ready, _) {
+        final enabled = ready && !_showingAd;
+        return SizedBox(
+          width: double.infinity,
+          child: OutlinedButton(
+            onPressed: enabled ? _watchAdToSkip : null,
+            style: OutlinedButton.styleFrom(
+              foregroundColor: Colors.white,
+              disabledForegroundColor: Colors.white54,
+              side: BorderSide(color: enabled ? Colors.white : Colors.white38, width: 2),
+              padding: const EdgeInsets.symmetric(vertical: 16),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(30)),
+            ),
+            child: Text(
+              ready ? 'Watch an ad to skip ⏩' : 'Ad loading…',
+              style: GoogleFonts.poppins(fontSize: 16, fontWeight: FontWeight.bold),
+            ),
+          ),
+        );
+      },
+    );
   }
 
   @override
@@ -1253,6 +1313,10 @@ class _CooldownBottomSheetState extends State<_CooldownBottomSheet> {
             style: GoogleFonts.poppins(fontSize: 24, fontWeight: FontWeight.bold, color: Colors.white),
           ),
           const SizedBox(height: 32),
+          if (_canWatchAd) ...[
+            _buildWatchAdButton(),
+            const SizedBox(height: 12),
+          ],
           SizedBox(
             width: double.infinity,
             child: ElevatedButton(

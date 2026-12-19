@@ -12,11 +12,12 @@ import 'package:geolocator/geolocator.dart';
 import 'package:geocoding/geocoding.dart';
 import 'package:provider/provider.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_storage/firebase_storage.dart';
 import 'package:image_picker/image_picker.dart';
 import '../../providers/app_state.dart';
 import '../../theme/map_style.dart';
+import '../../services/ad_service.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../../utils/firestore_image.dart';
 
 class LocationScreen extends StatefulWidget {
   const LocationScreen({super.key});
@@ -238,9 +239,10 @@ class _LocationScreenState extends State<LocationScreen> {
     bool isEmoji = false;
 
     if (imageUrl != null && imageUrl.isNotEmpty) {
-      if (imageUrl.startsWith('http')) {
+      if (isUsableImageUrl(imageUrl)) {
         try {
           Uint8List? bytes = _networkImageCache[imageUrl];
+          if (bytes == null && isDataImageUrl(imageUrl)) bytes = dataUrlBytes(imageUrl);
           if (bytes == null) {
             final request = await HttpClient().getUrl(Uri.parse(imageUrl));
             final response = await request.close();
@@ -496,9 +498,7 @@ class _LocationScreenState extends State<LocationScreen> {
       if (uid == null) return;
 
       final file = File(image.path);
-      final ref = FirebaseStorage.instance.ref().child('avatars/$uid.jpg');
-      await ref.putFile(file);
-      final url = await ref.getDownloadURL();
+      final url = await encodeAvatarDataUrl(await file.readAsBytes());
 
       await FirebaseFirestore.instance.collection('users').doc(uid).update({
         'mapPinUrl': url,
@@ -571,7 +571,8 @@ class _LocationScreenState extends State<LocationScreen> {
           // Full Screen Google Map
           if (_hasInitialLocation)
             Positioned.fill(
-              child: GoogleMap(
+              child: BannerAwareBottom(
+                builder: (context, bannerInset, _) => GoogleMap(
                 onMapCreated: (controller) {
                   _mapController = controller;
                   _mapController!.setMapStyle(darkMapStyle);
@@ -589,7 +590,8 @@ class _LocationScreenState extends State<LocationScreen> {
                   }
                 },
                 initialCameraPosition: CameraPosition(target: _myLoc, zoom: 15.5, tilt: 45),
-                padding: const EdgeInsets.only(top: 90, bottom: 20),
+                // Keeps the Google logo clear of the nav bar and banner.
+                padding: EdgeInsets.only(top: 90, bottom: 100 + bannerInset),
                 myLocationEnabled: false,
                 myLocationButtonEnabled: false,
                 zoomControlsEnabled: false,
@@ -626,6 +628,7 @@ class _LocationScreenState extends State<LocationScreen> {
                     ),
                 },
               ),
+              ),
             )
           else
             const Center(child: CircularProgressIndicator(color: Color(0xFF00FFFF))),
@@ -642,11 +645,14 @@ class _LocationScreenState extends State<LocationScreen> {
             ),
 
           // Floating Action Buttons for quick Map Navigation and Avatar
+          // Bottom offset clears the bottom nav bar (and the banner ad when shown).
           if (_hasInitialLocation)
             Positioned(
-              bottom: 24,
+              bottom: 0,
               right: 16,
-              child: Column(
+              child: BannerAwareBottom.padding(
+                bottom: 106,
+                child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   FloatingActionButton.small(
@@ -667,6 +673,7 @@ class _LocationScreenState extends State<LocationScreen> {
                     child: const Icon(Icons.face_retouching_natural_rounded, size: 20),
                   ),
                 ],
+              ),
               ),
             ),
         ],

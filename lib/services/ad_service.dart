@@ -26,6 +26,10 @@ class AdService {
   /// unless you renamed it).
   static const String unityAndroidBannerId = 'BP_Banner_Android';
 
+  /// Monetization > Ad Units: the Android rewarded ad unit. Watching one to
+  /// the end skips the Game Zone 5-minute cooldown (never the daily limit).
+  static const String unityAndroidRewardedId = 'BP_Rewarded_Android';
+
   /// Check if the current user is premium (and therefore should see no ads)
   static bool isUserPremium = false;
 
@@ -39,6 +43,72 @@ class AdService {
 
   /// Global notifier tracking whether a banner ad is actively loaded and visible
   static final ValueNotifier<bool> isBannerVisible = ValueNotifier<bool>(false);
+
+  /// Extra space the banner takes above the bottom nav bar while it is
+  /// showing (50 dp banner + 8 dp margin). Use [BannerAwareBottom] rather
+  /// than reading this directly.
+  static const double bannerReservedHeight = 58.0;
+
+  /// True while a rewarded ad is loaded and ready to show.
+  static final ValueNotifier<bool> isRewardedReady = ValueNotifier<bool>(false);
+  static bool _rewardedLoading = false;
+
+  /// Loads a rewarded ad in the background (no-op for Premium users).
+  static void loadRewarded() {
+    if (!adsEnabled || isUserPremium || !isSdkReady.value) return;
+    if (isRewardedReady.value || _rewardedLoading) return;
+    _rewardedLoading = true;
+    UnityAds.load(
+      placementId: unityAndroidRewardedId,
+      onComplete: (placementId) {
+        _rewardedLoading = false;
+        isRewardedReady.value = true;
+        debugPrint('Unity Ads: rewarded loaded ($placementId)');
+      },
+      onFailed: (placementId, error, message) {
+        _rewardedLoading = false;
+        isRewardedReady.value = false;
+        debugPrint('Unity Ads: rewarded failed to load: $error $message');
+        // Try again later (e.g. no fill or offline).
+        Future.delayed(const Duration(seconds: 30), loadRewarded);
+      },
+    );
+  }
+
+  /// Shows the rewarded ad. Completes true only if the user watched it to the
+  /// end; false if they skipped it or it failed to show.
+  static Future<bool> showRewarded() async {
+    if (!adsEnabled || isUserPremium || !isRewardedReady.value) return false;
+    final completer = Completer<bool>();
+    void finish(bool rewarded) {
+      if (completer.isCompleted) return;
+      isRewardedReady.value = false;
+      completer.complete(rewarded);
+      loadRewarded();
+    }
+
+    try {
+      await UnityAds.showVideoAd(
+        placementId: unityAndroidRewardedId,
+        onComplete: (placementId) {
+          debugPrint('Unity Ads: rewarded completed ($placementId)');
+          finish(true);
+        },
+        onSkipped: (placementId) {
+          debugPrint('Unity Ads: rewarded skipped ($placementId)');
+          finish(false);
+        },
+        onFailed: (placementId, error, message) {
+          debugPrint('Unity Ads: rewarded failed to show: $error $message');
+          finish(false);
+        },
+      );
+    } catch (e) {
+      debugPrint('Unity Ads: rewarded show error: $e');
+      finish(false);
+    }
+    return completer.future;
+  }
 
   /// Synchronize premium status from local persistent storage (SharedPreferences)
   static Future<bool> syncPremiumStatus() async {
@@ -119,6 +189,7 @@ class AdService {
             'Unity Ads: initialized (Debug: $kDebugMode, '
             'Banner: $bannerAdUnitId, isPremium: $isUserPremium)',
           );
+          loadRewarded();
         },
         onFailed: (error, message) =>
             debugPrint('Unity Ads: initialization failed: $error $message'),
@@ -133,6 +204,42 @@ class AdService {
     if (!adsEnabled) return false;
     await syncPremiumStatus();
     return !isUserPremium;
+  }
+}
+
+/// Keeps bottom-anchored content (floating buttons, list ends) clear of the
+/// banner ad that sits above the bottom nav bar on the Home tabs.
+///
+/// [builder] gets the extra bottom space to add: [AdService.bannerReservedHeight]
+/// while the banner is showing, 0 when it isn't (Premium, no fill, iOS).
+class BannerAwareBottom extends StatelessWidget {
+  final Widget Function(BuildContext context, double bannerInset, Widget? child) builder;
+  final Widget? child;
+
+  const BannerAwareBottom({super.key, required this.builder, this.child});
+
+  /// Animated bottom padding of [bottom] plus the banner inset around [child].
+  static Widget padding({Key? key, required double bottom, required Widget child}) {
+    return BannerAwareBottom(
+      key: key,
+      child: child,
+      builder: (context, inset, child) => AnimatedPadding(
+        duration: const Duration(milliseconds: 300),
+        curve: Curves.easeOutCubic,
+        padding: EdgeInsets.only(bottom: bottom + inset),
+        child: child,
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<bool>(
+      valueListenable: AdService.isBannerVisible,
+      child: child,
+      builder: (context, visible, child) =>
+          builder(context, visible ? AdService.bannerReservedHeight : 0.0, child),
+    );
   }
 }
 
@@ -154,16 +261,33 @@ class _LovePlusBannerAdWidgetState extends State<LovePlusBannerAdWidget> {
     _checkPremium();
   }
 
+  /// How many banner widgets currently hold their 58 dp slot on screen.
+  static int _slotsInUse = 0;
+  bool _holdsSlot = false;
+
+  /// isBannerVisible follows whether the banner's space is actually on screen
+  /// (UnityBannerAd reserves its 50 dp as soon as it's mounted, loaded or
+  /// not), so content moves above it the moment it appears and back down when
+  /// it goes (Premium, no fill, nav bar collapsed). The notifier is updated
+  /// after the frame, never while the tree is building or unmounting.
+  void _setHoldsSlot(bool holds) {
+    if (holds == _holdsSlot) return;
+    _holdsSlot = holds;
+    _slotsInUse += holds ? 1 : -1;
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => AdService.isBannerVisible.value = _slotsInUse > 0,
+    );
+  }
+
   Future<void> _checkPremium() async {
     if (!AdService.adsEnabled) return;
     final premium = AdService.isUserPremium || await PremiumGateService.isPremium();
-    if (premium) AdService.isBannerVisible.value = false;
     if (mounted && premium != _isPremium) setState(() => _isPremium = premium);
   }
 
   @override
   void dispose() {
-    AdService.isBannerVisible.value = false;
+    _setHoldsSlot(false);
     super.dispose();
   }
 
@@ -174,11 +298,13 @@ class _LovePlusBannerAdWidgetState extends State<LovePlusBannerAdWidget> {
         _isPremium ||
         AdService.isUserPremium ||
         _failed) {
+      _setHoldsSlot(false);
       return const SizedBox.shrink();
     }
     return ValueListenableBuilder<bool>(
       valueListenable: AdService.isSdkReady,
       builder: (context, ready, _) {
+        _setHoldsSlot(ready);
         if (!ready) return const SizedBox.shrink();
         return Container(
           alignment: Alignment.center,
@@ -189,11 +315,10 @@ class _LovePlusBannerAdWidgetState extends State<LovePlusBannerAdWidget> {
             size: BannerSize.standard,
             onLoad: (placementId) {
               debugPrint('Unity Ads: banner loaded ($placementId)');
-              AdService.isBannerVisible.value = true;
             },
             onFailed: (placementId, error, message) {
               debugPrint('Unity Ads: banner failed: $error $message');
-              AdService.isBannerVisible.value = false;
+              // Rebuild returns SizedBox.shrink and releases the slot.
               if (mounted) setState(() => _failed = true);
             },
           ),

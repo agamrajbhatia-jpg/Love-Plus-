@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:cached_network_image/cached_network_image.dart';
+import '../utils/firestore_image.dart';
 
 class PulsingAvatar extends StatefulWidget {
   final String label;
@@ -111,7 +111,7 @@ class _PulsingAvatarState extends State<PulsingAvatar> with SingleTickerProvider
                 ),
               ),
               child: ClipOval(
-                child: CachedNetworkImage(
+                child: AppImage(
                   imageUrl: widget.imageUrl,
                   fit: BoxFit.cover,
                   placeholder: (context, url) => const CircularProgressIndicator(color: Color(0xFFFF6B6B)),

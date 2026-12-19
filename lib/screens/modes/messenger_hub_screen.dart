@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 import 'dart:io';
 import 'dart:ui';
@@ -6,13 +7,15 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:shimmer/shimmer.dart';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:intl/intl.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:record/record.dart';
 
 import '../../providers/app_state.dart';
 import '../../widgets/edit_nickname_dialog.dart';
+import '../../utils/firestore_image.dart';
 
 class MessengerHubScreen extends StatefulWidget {
   const MessengerHubScreen({super.key});
@@ -27,6 +30,102 @@ class _MessengerHubScreenState extends State<MessengerHubScreen> {
   bool get _isTyping => _msgController.text.isNotEmpty;
 
   bool _isUploadingMedia = false;
+
+  // Voice notes: tap the mic to record, tap send to stop and send, X to discard.
+  final AudioRecorder _recorder = AudioRecorder();
+  bool _isRecording = false;
+  Duration _recordElapsed = Duration.zero;
+  Timer? _recordTimer;
+  static const Duration _maxVoiceNote = Duration(minutes: 5);
+
+  String _formatClip(Duration d) =>
+      '${d.inMinutes}:${(d.inSeconds % 60).toString().padLeft(2, '0')}';
+
+  Future<void> _startRecording() async {
+    try {
+      if (!await _recorder.hasPermission()) {
+        _showChatSnack('Allow microphone access in Settings to send voice notes.');
+        return;
+      }
+      final dir = await getTemporaryDirectory();
+      final path = '${dir.path}/voice_${DateTime.now().millisecondsSinceEpoch}.m4a';
+      await _recorder.start(
+        const RecordConfig(encoder: AudioEncoder.aacLc, bitRate: 64000, sampleRate: 44100, numChannels: 1),
+        path: path,
+      );
+      HapticFeedback.mediumImpact();
+      setState(() {
+        _isRecording = true;
+        _recordElapsed = Duration.zero;
+      });
+      _recordTimer?.cancel();
+      _recordTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+        if (!mounted) return;
+        setState(() => _recordElapsed += const Duration(seconds: 1));
+        if (_recordElapsed >= _maxVoiceNote) _stopAndSendRecording();
+      });
+    } catch (e) {
+      debugPrint('Voice note start failed: $e');
+      _showChatSnack('Could not start recording. Please try again.');
+    }
+  }
+
+  Future<void> _cancelRecording() async {
+    _recordTimer?.cancel();
+    try {
+      final path = await _recorder.stop();
+      if (path != null) {
+        final file = File(path);
+        if (await file.exists()) await file.delete();
+      }
+    } catch (_) {}
+    if (mounted) setState(() => _isRecording = false);
+  }
+
+  Future<void> _stopAndSendRecording() async {
+    if (!_isRecording) return;
+    _recordTimer?.cancel();
+    final elapsed = _recordElapsed;
+    String? path;
+    try {
+      path = await _recorder.stop();
+    } catch (e) {
+      debugPrint('Voice note stop failed: $e');
+    }
+    if (!mounted) return;
+    setState(() => _isRecording = false);
+    if (path == null || elapsed < const Duration(seconds: 1)) {
+      _showChatSnack('Hold on a little longer to record a voice note.');
+      return;
+    }
+    final appState = context.read<AppState>();
+    setState(() => _isUploadingMedia = true);
+    final file = File(path);
+    final url = await appState.uploadVoiceNote(file);
+    if (!mounted) return;
+    setState(() => _isUploadingMedia = false);
+    try {
+      await file.delete();
+    } catch (_) {}
+    if (url == null) {
+      _showChatSnack('Voice note could not be sent. Check your connection and try again.');
+      return;
+    }
+    appState.addMessage(ChatMessage(
+      id: DateTime.now().toString(),
+      text: _formatClip(elapsed),
+      isUser: true,
+      type: 'audio',
+      imageUrl: url,
+      replyingToText: _replyingTo,
+    ));
+    setState(() => _replyingTo = null);
+  }
+
+  void _showChatSnack(String text) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+  }
 
   @override
   void initState() {
@@ -43,6 +142,8 @@ class _MessengerHubScreenState extends State<MessengerHubScreen> {
 
   @override
   void dispose() {
+    _recordTimer?.cancel();
+    _recorder.dispose();
     _msgController.dispose();
     super.dispose();
   }
@@ -206,7 +307,7 @@ class _MessengerHubScreenState extends State<MessengerHubScreen> {
                           ),
                           child: ClipOval(
                             child: (appState.userPhotoUrl != null && appState.userPhotoUrl!.isNotEmpty)
-                                ? CachedNetworkImage(
+                                ? AppImage(
                                     imageUrl: appState.userPhotoUrl!,
                                     fit: BoxFit.cover,
                                     errorWidget: (_, __, ___) => const Icon(Icons.person, color: Colors.white),
@@ -488,10 +589,8 @@ class _MessengerHubScreenState extends State<MessengerHubScreen> {
                   ],
                 ),
                 child: ClipOval(
-                  child: (appState.partnerPhotoUrl != null &&
-                          appState.partnerPhotoUrl!.isNotEmpty &&
-                          appState.partnerPhotoUrl!.startsWith('http'))
-                      ? CachedNetworkImage(
+                  child: isUsableImageUrl(appState.partnerPhotoUrl)
+                      ? AppImage(
                           imageUrl: appState.partnerPhotoUrl!,
                           fit: BoxFit.cover,
                           placeholder: (context, url) => Container(
@@ -678,7 +777,7 @@ class _MessengerHubScreenState extends State<MessengerHubScreen> {
                 },
                 child: Hero(
                   tag: msg.id,
-                  child: CachedNetworkImage(
+                  child: AppImage(
                     imageUrl: msg.imageUrl!, 
                     width: 220, 
                     height: 220,
@@ -889,7 +988,10 @@ class _MessengerHubScreenState extends State<MessengerHubScreen> {
                           ),
                     const SizedBox(width: 8),
 
-                    // Expanded Spacious Text Field
+                    // Expanded Spacious Text Field (or the live recording strip)
+                    if (_isRecording)
+                      Expanded(child: _buildRecordingStrip())
+                    else
                     Expanded(
                       child: Padding(
                         padding: const EdgeInsets.only(bottom: 4, top: 4),
@@ -911,9 +1013,17 @@ class _MessengerHubScreenState extends State<MessengerHubScreen> {
                     ),
                     const SizedBox(width: 8),
 
-                    // Glowing Send Button on far right
+                    // Glowing Send Button on far right (a mic when the box is empty)
                     GestureDetector(
                       onTap: () {
+                        if (_isRecording) {
+                          _stopAndSendRecording();
+                          return;
+                        }
+                        if (!_isTyping) {
+                          if (!_isUploadingMedia) _startRecording();
+                          return;
+                        }
                         if (_msgController.text.trim().isNotEmpty) {
                           appState.addMessage(ChatMessage(
                             id: DateTime.now().toString(),
@@ -935,7 +1045,7 @@ class _MessengerHubScreenState extends State<MessengerHubScreen> {
                           padding: const EdgeInsets.all(10),
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
-                            gradient: _isTyping
+                            gradient: (_isTyping || _isRecording)
                                 ? const LinearGradient(
                                     colors: [Color(0xFFFF2A6D), Color(0xFFFF7597)],
                                     begin: Alignment.topLeft,
@@ -947,7 +1057,7 @@ class _MessengerHubScreenState extends State<MessengerHubScreen> {
                                       Colors.white.withOpacity(0.06),
                                     ],
                                   ),
-                            boxShadow: _isTyping
+                            boxShadow: (_isTyping || _isRecording)
                                 ? [
                                     BoxShadow(
                                       color: const Color(0xFFFF2A6D).withOpacity(0.55),
@@ -958,8 +1068,8 @@ class _MessengerHubScreenState extends State<MessengerHubScreen> {
                                 : [],
                           ),
                           child: Icon(
-                            Icons.send_rounded,
-                            color: _isTyping ? Colors.white : Colors.white38,
+                            (_isTyping || _isRecording) ? Icons.send_rounded : Icons.mic_rounded,
+                            color: (_isTyping || _isRecording) ? Colors.white : Colors.white70,
                             size: 19,
                           ),
                         ),
@@ -971,6 +1081,38 @@ class _MessengerHubScreenState extends State<MessengerHubScreen> {
             ),
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _buildRecordingStrip() {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 4, top: 4),
+      child: Row(
+        children: [
+          const _RecordingDot(),
+          const SizedBox(width: 8),
+          Text(
+            _formatClip(_recordElapsed),
+            style: GoogleFonts.poppins(color: Colors.white, fontSize: 14.5, fontWeight: FontWeight.w600),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              'Recording… tap send',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: GoogleFonts.poppins(color: Colors.white54, fontSize: 13),
+            ),
+          ),
+          GestureDetector(
+            onTap: _cancelRecording,
+            child: const Padding(
+              padding: EdgeInsets.all(6),
+              child: Icon(Icons.delete_outline_rounded, color: Colors.white70, size: 22),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -1042,7 +1184,7 @@ class FullScreenImageViewer extends StatelessWidget {
             child: Center(
               child: Hero(
                 tag: tag,
-                child: CachedNetworkImage(
+                child: AppImage(
                   imageUrl: imageUrl,
                   fit: BoxFit.contain,
                   placeholder: (context, url) => const Center(child: CircularProgressIndicator(color: Colors.white54)),
@@ -1153,6 +1295,39 @@ class _GiftMessageBubbleState extends State<_GiftMessageBubble> {
   }
 }
 
+class _RecordingDot extends StatefulWidget {
+  const _RecordingDot();
+  @override
+  State<_RecordingDot> createState() => _RecordingDotState();
+}
+
+class _RecordingDotState extends State<_RecordingDot> with SingleTickerProviderStateMixin {
+  late final AnimationController _c =
+      AnimationController(vsync: this, duration: const Duration(milliseconds: 800))..repeat(reverse: true);
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FadeTransition(
+      opacity: Tween(begin: 0.35, end: 1.0).animate(_c),
+      child: Container(
+        width: 10,
+        height: 10,
+        decoration: const BoxDecoration(
+          shape: BoxShape.circle,
+          color: Color(0xFFFF2A6D),
+          boxShadow: [BoxShadow(color: Color(0x99FF2A6D), blurRadius: 8)],
+        ),
+      ),
+    );
+  }
+}
+
 class _AudioMessageBubble extends StatefulWidget {
   final ChatMessage msg;
   final ChatTheme theme;
@@ -1169,8 +1344,12 @@ class _AudioMessageBubbleState extends State<_AudioMessageBubble> {
   @override
   void initState() {
     super.initState();
+    // Keep the clip loaded after it finishes, so play works again.
+    _player.setReleaseMode(ReleaseMode.stop);
     if (widget.msg.imageUrl != null) {
-      _player.setSourceUrl(widget.msg.imageUrl!);
+      _player.setSourceUrl(widget.msg.imageUrl!).catchError((e) {
+        debugPrint('Voice note load failed: $e');
+      });
     }
     _player.onPlayerStateChanged.listen((state) {
       if (mounted) setState(() => _isPlaying = state == PlayerState.playing);
@@ -1202,9 +1381,15 @@ class _AudioMessageBubbleState extends State<_AudioMessageBubble> {
         mainAxisSize: MainAxisSize.min,
         children: [
           GestureDetector(
-            onTap: () {
-              if (_isPlaying) _player.pause();
-              else _player.resume();
+            onTap: () async {
+              if (_isPlaying) {
+                await _player.pause();
+              } else if (widget.msg.imageUrl != null) {
+                if (_player.source == null) {
+                  await _player.setSourceUrl(widget.msg.imageUrl!);
+                }
+                await _player.resume();
+              }
             },
             child: Container(
               padding: const EdgeInsets.all(8),

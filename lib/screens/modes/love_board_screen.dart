@@ -7,6 +7,7 @@ import 'package:intl/intl.dart';
 import '../../providers/app_state.dart';
 import 'create_letter_screen.dart';
 import 'love_board_styles.dart';
+import '../../services/ad_service.dart';
 
 class LoveBoardScreen extends StatefulWidget {
   const LoveBoardScreen({super.key});
@@ -51,8 +52,9 @@ class _LoveBoardScreenState extends State<LoveBoardScreen> {
         elevation: 0,
         iconTheme: const IconThemeData(color: Colors.black87),
       ),
-      floatingActionButton: Padding(
-        padding: const EdgeInsets.only(bottom: 80.0), // Padding to avoid bottom nav bar
+      // Lifted above the bottom nav bar, and above the banner ad when it shows.
+      floatingActionButton: BannerAwareBottom.padding(
+        bottom: 80.0,
         child: FloatingActionButton(
           onPressed: () {
             Navigator.push(context, MaterialPageRoute(builder: (_) => const CreateLetterScreen()));
@@ -79,14 +81,16 @@ class _LoveBoardScreenState extends State<LoveBoardScreen> {
                 }
 
                 final docs = snapshot.data!.docs;
-                return ListView.builder(
-                  padding: const EdgeInsets.only(bottom: 120, top: 20, left: 16, right: 16),
-                  physics: const BouncingScrollPhysics(),
-                  itemCount: docs.length,
-                  itemBuilder: (context, index) {
-                    final data = docs[index].data() as Map<String, dynamic>;
-                    return _LoveBoardCard(data: data, docId: docs[index].id, partnerName: partnerName);
-                  },
+                return BannerAwareBottom(
+                  builder: (context, bannerInset, _) => ListView.builder(
+                    padding: EdgeInsets.only(bottom: 120 + bannerInset, top: 20, left: 16, right: 16),
+                    physics: const BouncingScrollPhysics(),
+                    itemCount: docs.length,
+                    itemBuilder: (context, index) {
+                      final data = docs[index].data() as Map<String, dynamic>;
+                      return _LoveBoardCard(data: data, docId: docs[index].id, partnerName: partnerName);
+                    },
+                  ),
                 );
               },
             ),

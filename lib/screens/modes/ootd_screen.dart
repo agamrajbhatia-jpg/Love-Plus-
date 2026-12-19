@@ -9,27 +9,16 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_storage/firebase_storage.dart';
 import '../../providers/app_state.dart';
 import '../../widgets/bouncing_button.dart';
 import '../../widgets/ootd_empty_state.dart';
 
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/foundation.dart';
-import 'package:image/image.dart' as img;
 import '../../services/notification_service.dart';
 import '../../services/ad_service.dart';
-import 'package:cached_network_image/cached_network_image.dart';
+import '../../utils/firestore_image.dart';
 
-Uint8List _compressImage(Uint8List list) {
-  img.Image? decoded = img.decodeImage(list);
-  if (decoded == null) return list;
-  // Maintain high resolution, cap width at a large size like 2160 if needed for memory
-  if (decoded.width > 2160) {
-    decoded = img.copyResize(decoded, width: 2160);
-  }
-  return Uint8List.fromList(img.encodeJpg(decoded, quality: 95));
-}
 class OOTDScreen extends StatefulWidget {
   const OOTDScreen({super.key});
 
@@ -132,13 +121,8 @@ class _OOTDScreenState extends State<OOTDScreen> {
 
   Future<void> _processAndUpload(Uint8List rawBytes, String coupleId, String currentUserId) async {
     try {
-      final Uint8List compressedBytes = await compute(_compressImage, rawBytes);
-      
-      final String fileName = '${DateTime.now().millisecondsSinceEpoch}.jpg';
-      final ref = FirebaseStorage.instance.ref().child('ootd/$coupleId/$currentUserId/$fileName');
-      
-      final uploadTask = await ref.putData(compressedBytes, SettableMetadata(contentType: 'image/jpeg'));
-      final downloadUrl = await uploadTask.ref.getDownloadURL();
+      // Saved in Firestore as a compact JPEG (Cloud Storage needs the paid plan).
+      final String downloadUrl = await encodeImageDataUrl(rawBytes);
 
       await FirebaseFirestore.instance.collection('couples').doc(coupleId).collection('ootd').doc(currentUserId).set({
         'imageUrl': downloadUrl,
@@ -354,7 +338,7 @@ class _OOTDScreenState extends State<OOTDScreen> {
                                           ),
                                           AnimatedSwitcher(
                                             duration: const Duration(milliseconds: 800),
-                                            child: CachedNetworkImage(
+                                            child: AppImage(
                                               imageUrl: myImageUrl,
                                               key: ValueKey<String>(myImageUrl),
                                               height: 350,
@@ -392,13 +376,12 @@ class _OOTDScreenState extends State<OOTDScreen> {
                     partnerUid: partnerUid,
                     partnerData: partnerData,
                   ),
-                  ValueListenableBuilder<bool>(
-                    valueListenable: AdService.isBannerVisible,
-                    builder: (context, isBannerVisible, _) {
+                  BannerAwareBottom(
+                    builder: (context, bannerInset, _) {
                       return AnimatedContainer(
                         duration: const Duration(milliseconds: 300),
                         curve: Curves.easeOutCubic,
-                        height: isBannerVisible ? 168.0 : 100.0,
+                        height: 100.0 + bannerInset,
                       );
                     },
                   ),
@@ -409,16 +392,8 @@ class _OOTDScreenState extends State<OOTDScreen> {
 
         ],
       ),
-      floatingActionButton: _isUploading ? null : ValueListenableBuilder<bool>(
-        valueListenable: AdService.isBannerVisible,
-        builder: (context, isBannerVisible, child) {
-          return AnimatedPadding(
-            duration: const Duration(milliseconds: 300),
-            curve: Curves.easeOutCubic,
-            padding: EdgeInsets.only(bottom: isBannerVisible ? 148.0 : 90.0),
-            child: child,
-          );
-        },
+      floatingActionButton: _isUploading ? null : BannerAwareBottom.padding(
+        bottom: 90.0,
         child: BouncingButton(
           onTap: () => _pickAndUploadImage(context, coupleId, myUid),
           child: Container(
@@ -732,7 +707,7 @@ class _HypePhotoWrapperState extends State<HypePhotoWrapper> with TickerProvider
         children: [
           ClipRRect(
             borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-            child: CachedNetworkImage(
+            child: AppImage(
               imageUrl: widget.imageUrl,
               height: 400,
               width: double.infinity,

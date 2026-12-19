@@ -9,6 +9,7 @@ import 'dart:io';
 import 'package:firebase_storage/firebase_storage.dart';
 import '../services/notification_service.dart';
 import '../services/home_widget_service.dart';
+import '../utils/firestore_image.dart';
 
 class ChatTheme {
   final String id;
@@ -685,17 +686,7 @@ class AppState extends ChangeNotifier {
   Future<void> uploadOotdImage(File image) async {
     if (currentCoupleId == null || currentUid == null) return;
     
-    final timestamp = DateTime.now().millisecondsSinceEpoch;
-    final fileName = '$timestamp.jpg';
-    final path = 'ootd/$currentCoupleId/$currentUid/$fileName';
-    final ref = FirebaseStorage.instance.ref().child(path);
-    
-    final fileBytes = await image.readAsBytes();
-    final uploadTask = await ref.putData(
-      fileBytes,
-      SettableMetadata(contentType: 'image/jpeg'),
-    );
-    final url = await uploadTask.ref.getDownloadURL();
+    final url = await encodeImageDataUrl(await image.readAsBytes());
     
     await FirebaseFirestore.instance
       .collection('couples')
@@ -781,9 +772,7 @@ class AppState extends ChangeNotifier {
   Future<void> updateUserAvatar(File imageFile) async {
     if (currentUid == null) return;
     try {
-      final storageRef = FirebaseStorage.instance.ref().child('profile_pictures/$currentUid');
-      await storageRef.putFile(imageFile);
-      final downloadUrl = await storageRef.getDownloadURL();
+      final downloadUrl = await encodeAvatarDataUrl(await imageFile.readAsBytes());
       await FirebaseFirestore.instance.collection('users').doc(currentUid).update({
         'photoUrl': downloadUrl,
       });
@@ -886,7 +875,9 @@ class AppState extends ChangeNotifier {
       coupleId: currentCoupleId,
       partnerUid: partnerUid,
       title: '💬 New message from ${(userName != null && userName!.isNotEmpty) ? userName! : "Your partner"}',
-      body: message.text.isNotEmpty ? message.text : (message.imageUrl != null ? '📸 Sent a photo' : 'Sent a message'),
+      body: message.type == 'audio'
+          ? '🎤 Sent a voice note${message.text.isNotEmpty ? ' (${message.text})' : ''}'
+          : (message.text.isNotEmpty ? message.text : (message.imageUrl != null ? '📸 Sent a photo' : 'Sent a message')),
       type: 'chat',
       chatId: currentCoupleId,
     );
@@ -1278,10 +1269,7 @@ class AppState extends ChangeNotifier {
   Future<String?> uploadImage(File image) async {
     if (currentCoupleId == null) return null;
     try {
-      final fileName = DateTime.now().millisecondsSinceEpoch.toString() + '.jpg';
-      final ref = FirebaseStorage.instance.ref().child('couples').child(currentCoupleId!).child('images').child(fileName);
-      await ref.putFile(image);
-      return await ref.getDownloadURL();
+      return await encodeImageDataUrl(await image.readAsBytes());
     } catch (e) {
       debugPrint("Error uploading image: $e");
       return null;
@@ -1293,7 +1281,8 @@ class AppState extends ChangeNotifier {
     try {
       final fileName = DateTime.now().millisecondsSinceEpoch.toString() + '.m4a';
       final ref = FirebaseStorage.instance.ref().child('couples').child(currentCoupleId!).child('audio').child(fileName);
-      await ref.putFile(audio);
+      // A proper content type lets iOS and Android stream the clip.
+      await ref.putFile(audio, SettableMetadata(contentType: 'audio/mp4'));
       return await ref.getDownloadURL();
     } catch (e) {
       debugPrint("Error uploading audio: $e");
