@@ -91,6 +91,8 @@ flutter:
     - assets/sounds/cute_noise.wav
     - assets/logo.png
     - assets/logo_round.png
+    - assets/wordmark_love.png
+    - assets/wordmark_plus.png
     - assets/images/app_logo.png
 
 dependency_overrides:

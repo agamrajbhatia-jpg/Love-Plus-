@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:math' as math;
+import 'dart:ui' show ImageFilter;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -322,18 +323,22 @@ class _AnimatedSplashScreenState extends State<AnimatedSplashScreen>
                         ],
                       ),
                     ),
-                    const SizedBox(height: 34),
+                    const SizedBox(height: 30),
 
-                    // Neon wordmark in the logo's own style: "L♡ve+" pink, "Plus" orange.
+                    // Wordmark cut from the logo artwork itself ("L♡ve+" and
+                    // "Plus"), lit like a neon sign.
                     Row(
                       mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                      crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
-                        Opacity(opacity: love, child: _loveWord()),
+                        Opacity(
+                          opacity: love,
+                          child: _glowingArt('assets/wordmark_love.png', 50, _loveGlow, 0.45),
+                        ),
                         const SizedBox(width: 12),
                         Opacity(
                           opacity: plus,
-                          child: Text('Plus', style: _neonStyle(_plusCore, _plusGlow)),
+                          child: _glowingArt('assets/wordmark_plus.png', 46, _plusGlow, 0.6),
                         ),
                       ],
                     ),
@@ -395,14 +400,9 @@ class _AnimatedSplashScreenState extends State<AnimatedSplashScreen>
     );
   }
 
-  static const _loveCoreNight = Color(0xFFFFD0E4);
   static const _loveGlow = Color(0xFFFF2E86);
-  static const _plusCoreNight = Color(0xFFFFE0CC);
-  static const _plusGlowColor = Color(0xFFFF6A3D);
-
-  Color get _loveCore => _night ? _loveCoreNight : const Color(0xFFFF3D8F);
-  Color get _plusCore => _night ? _plusCoreNight : const Color(0xFFFF7A45);
-  Color get _plusGlow => _plusGlowColor;
+  // "Plus": a richer orange glow, slightly stronger than "Love".
+  static const _plusGlow = Color(0xFFFF641E);
 
   /// Neon-sign flicker: on, off, on, dim, on.
   double _neon(double t) {
@@ -414,44 +414,41 @@ class _AnimatedSplashScreenState extends State<AnimatedSplashScreen>
     return 1;
   }
 
-  TextStyle _neonStyle(Color core, Color glow, {double size = 40}) => GoogleFonts.quicksand(
-        fontSize: size,
-        height: 1.0,
-        fontWeight: FontWeight.w700,
-        letterSpacing: 0.5,
-        color: core,
-        shadows: _night
-            ? [
-                // Slightly softer neon glow (toned down on request).
-                Shadow(color: Colors.white.withOpacity(0.8), blurRadius: 2),
-                Shadow(color: Color.lerp(glow, Colors.white, 0.45)!.withOpacity(0.85), blurRadius: 5),
-                Shadow(color: glow.withOpacity(0.8), blurRadius: 12),
-                Shadow(color: glow.withOpacity(0.45), blurRadius: 24),
-              ]
-            : [
-                Shadow(color: glow.withOpacity(0.55), blurRadius: 10),
-                Shadow(color: glow.withOpacity(0.3), blurRadius: 22),
-              ],
-      );
-
-  Widget _loveWord() {
-    final style = _neonStyle(_loveCore, _loveGlow);
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.start,
+  /// The logo lettering with a soft coloured neon glow behind it.
+  Widget _glowingArt(String asset, double height, Color glow, double strength) {
+    Widget art({Color? tint}) => Image.asset(
+          asset,
+          height: height,
+          filterQuality: FilterQuality.high,
+          color: tint,
+          colorBlendMode: tint == null ? null : BlendMode.srcIn,
+        );
+    return Stack(
+      clipBehavior: Clip.none,
       children: [
-        Text('L', style: style),
-        Padding(
-          padding: const EdgeInsets.only(top: 13, left: 1, right: 1),
-          child: CustomPaint(
-            size: const Size(25, 25),
-            painter: _NeonHeartPainter(core: _loveCore, glow: _loveGlow, night: _night),
+        if (_night)
+          Positioned.fill(
+            child: ImageFiltered(
+              imageFilter: ImageFilter.blur(sigmaX: 7, sigmaY: 7),
+              child: art(tint: glow.withOpacity(strength)),
+            ),
           ),
-        ),
-        Text('ve', style: style),
-        Transform.translate(
-          offset: const Offset(1, -6),
-          child: Text('+', style: _neonStyle(_loveCore, _loveGlow, size: 22)),
+        if (_night)
+          Positioned.fill(
+            child: ImageFiltered(
+              imageFilter: ImageFilter.blur(sigmaX: 2, sigmaY: 2),
+              child: art(tint: glow.withOpacity(strength + 0.2)),
+            ),
+          ),
+        ColorFiltered(
+          // A touch brighter and more saturated, like the lit logo.
+          colorFilter: const ColorFilter.matrix([
+            1.15, 0, 0, 0, 6,
+            0, 1.12, 0, 0, 4,
+            0, 0, 1.12, 0, 4,
+            0, 0, 0, 1, 0,
+          ]),
+          child: art(),
         ),
       ],
     );
@@ -493,47 +490,4 @@ class _OrbitPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_OrbitPainter old) => old.t != t;
-}
-
-/// Outline heart used as the "o" in "Love", like the logo.
-class _NeonHeartPainter extends CustomPainter {
-  _NeonHeartPainter({required this.core, required this.glow, required this.night});
-  final Color core;
-  final Color glow;
-  final bool night;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final s = size.width / 24;
-    final path = Path()
-      ..moveTo(12 * s, 20.5 * s)
-      ..cubicTo(12 * s, 20.5 * s, 4.2 * s, 15.8 * s, 2.4 * s, 11.1 * s)
-      ..cubicTo(1.2 * s, 7.6 * s, 3.6 * s, 4.5 * s, 6.9 * s, 4.5 * s)
-      ..cubicTo(9.2 * s, 4.5 * s, 10.8 * s, 5.9 * s, 12 * s, 7.5 * s)
-      ..cubicTo(13.2 * s, 5.9 * s, 14.8 * s, 4.5 * s, 17.1 * s, 4.5 * s)
-      ..cubicTo(20.4 * s, 4.5 * s, 22.8 * s, 7.6 * s, 21.6 * s, 11.1 * s)
-      ..cubicTo(19.8 * s, 15.8 * s, 12 * s, 20.5 * s, 12 * s, 20.5 * s)
-      ..close();
-    Paint stroke(double w, Color c, [double blur = 0]) {
-      final p = Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = w
-        ..strokeJoin = StrokeJoin.round
-        ..color = c;
-      if (blur > 0) p.maskFilter = MaskFilter.blur(BlurStyle.normal, blur);
-      return p;
-    }
-
-    if (night) {
-      canvas.drawPath(path, stroke(4 * s, glow.withOpacity(0.45), 8));
-      canvas.drawPath(path, stroke(3.4 * s, glow.withOpacity(0.8), 3));
-    } else {
-      canvas.drawPath(path, stroke(3.4 * s, glow.withOpacity(0.4), 6));
-    }
-    canvas.drawPath(path, stroke(3.2 * s, core));
-  }
-
-  @override
-  bool shouldRepaint(_NeonHeartPainter old) =>
-      old.core != core || old.glow != glow || old.night != night;
 }
