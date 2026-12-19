@@ -157,6 +157,8 @@ class _AnimatedSplashScreenState extends State<AnimatedSplashScreen>
   void _attemptHandoff() {
     if (_preloadedTargetRoute == null || !mounted || _isDisposed || _hasHandedOff) return;
     _hasHandedOff = true;
+    // The rest of the app is dark/pink: back to light status bar icons.
+    SystemChrome.setSystemUIOverlayStyle(SystemUiOverlayStyle.light);
 
     final target = _preloadedTargetRoute!;
     Navigator.of(context).pushReplacement(
