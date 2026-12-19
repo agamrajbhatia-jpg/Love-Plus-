@@ -1,0 +1,33 @@
+rules_version = '2';
+
+// Love Plus: files live under the couple that owns them.
+// Download links already handed out keep working; these rules guard new
+// reads and uploads made through the SDK.
+service firebase.storage {
+  match /b/{bucket}/o {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function smallEnough() {
+      return request.resource == null || request.resource.size < 25 * 1024 * 1024;
+    }
+
+    match /couples/{coupleId}/{allPaths=**} {
+      allow read: if signedIn() && request.auth.uid in coupleId.split('_');
+      allow write: if signedIn() && request.auth.uid in coupleId.split('_')
+        && smallEnough();
+    }
+
+    match /profile_pictures/{uid} {
+      allow read: if signedIn();
+      allow write: if signedIn() && request.auth.uid == uid && smallEnough();
+    }
+
+    match /profile_pictures/{uid}/{allPaths=**} {
+      allow read: if signedIn();
+      allow write: if signedIn() && request.auth.uid == uid && smallEnough();
+    }
+  }
+}

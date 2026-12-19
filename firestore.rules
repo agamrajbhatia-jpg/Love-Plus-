@@ -1,0 +1,78 @@
+rules_version = '2';
+
+// Love Plus: each couple can only see and change its own data.
+// A couple id is the two partners' uids joined with '_' (demo couples use
+// "demo_partner_N" as the other half), so membership is "my uid is in the id".
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function inCouple(coupleId) {
+      return signedIn() && request.auth.uid in coupleId.split('_');
+    }
+
+    // Fields a partner may set on the other partner's profile when linking
+    // or unlinking.
+    function pairingFieldsOnly() {
+      return request.resource.data.diff(resource.data).affectedKeys()
+        .hasOnly(['coupleId', 'partnerName', 'partnerId', 'linkedPartnerUid',
+                  'partnerUid', 'isPaired']);
+    }
+
+    function partnerPairingUpdate(uid) {
+      let oldCouple = resource.data.get('coupleId', null);
+      let newCouple = request.resource.data.get('coupleId', null);
+      return pairingFieldsOnly() && (
+        // Unlink or edit by the current partner.
+        (oldCouple is string && request.auth.uid in oldCouple.split('_'))
+        // Linking: the profile has no couple yet and the new couple is the
+        // two of them.
+        || ((oldCouple == null || oldCouple == '')
+            && newCouple is string
+            && request.auth.uid in newCouple.split('_')
+            && uid in newCouple.split('_'))
+      );
+    }
+
+    match /users/{uid} {
+      // Signed-in users can look profiles up (needed for the connection code).
+      allow read: if signedIn();
+      allow create, delete: if signedIn() && request.auth.uid == uid;
+      allow update: if signedIn()
+        && (request.auth.uid == uid || partnerPairingUpdate(uid));
+
+      match /{document=**} {
+        allow read, write: if signedIn() && request.auth.uid == uid;
+      }
+    }
+
+    match /couples/{coupleId} {
+      allow read: if inCouple(coupleId)
+        || (signedIn() && (resource.data.get('user1', '') == request.auth.uid
+                        || resource.data.get('user2', '') == request.auth.uid
+                        || request.auth.uid in resource.data.get('users', [])));
+      allow create, update, delete: if inCouple(coupleId);
+
+      match /{document=**} {
+        allow read, write: if inCouple(coupleId);
+      }
+    }
+
+    // The app drops a push request here; only the Cloud Function reads it.
+    match /notifications_queue/{id} {
+      allow create: if signedIn()
+        && request.resource.data.get('senderId', '') == request.auth.uid;
+    }
+
+    match /user_reports/{id} {
+      allow create: if signedIn();
+    }
+
+    match /app_data/{document=**} {
+      allow read: if signedIn();
+    }
+  }
+}

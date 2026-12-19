@@ -14,7 +14,9 @@ import 'package:image_picker/image_picker.dart';
 import 'package:http/http.dart' as http;
 
 import '../../providers/app_state.dart';
-import '../../services/open_router_service.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:share_plus/share_plus.dart';
+import '../../services/love_memo_service.dart';
 import '../../services/premium_gate_service.dart';
 import '../../services/firebase_gate_service.dart';
 import '../../services/ad_service.dart';
@@ -32,7 +34,7 @@ class LoveMemoShopScreen extends StatefulWidget {
 class _LoveMemoShopScreenState extends State<LoveMemoShopScreen> with TickerProviderStateMixin {
   final TextEditingController _promptController = TextEditingController();
   final FocusNode _focusNode = FocusNode();
-  final OpenRouterService _aiService = OpenRouterService();
+  final LoveMemoService _photoAi = LoveMemoService();
   final ImagePicker _picker = ImagePicker();
   
   late AnimationController _pulseController;
@@ -86,7 +88,13 @@ class _LoveMemoShopScreenState extends State<LoveMemoShopScreen> with TickerProv
 
   Future<void> _pickImage(bool isUser) async {
     try {
-      final XFile? image = await _picker.pickImage(source: ImageSource.gallery);
+      // Downscaled JPEG: faster upload and iOS HEIC photos become JPEG.
+      final XFile? image = await _picker.pickImage(
+        source: ImageSource.gallery,
+        maxWidth: 1280,
+        maxHeight: 1280,
+        imageQuality: 88,
+      );
       if (image != null) {
         setState(() {
           if (isUser) {
@@ -170,10 +178,10 @@ class _LoveMemoShopScreenState extends State<LoveMemoShopScreen> with TickerProv
     });
 
     try {
-      final String? result = await _aiService.generateImage(
-        _promptController.text,
-        userPhoto: _userPhoto,
-        partnerPhoto: _partnerPhoto,
+      final String? result = await _photoAi.generateCouplePhoto(
+        scene: _promptController.text,
+        userPhoto: await _userPhoto!.readAsBytes(),
+        partnerPhoto: await _partnerPhoto!.readAsBytes(),
       );
 
       if (result != null && !result.startsWith('Error:')) {
@@ -216,14 +224,35 @@ class _LoveMemoShopScreenState extends State<LoveMemoShopScreen> with TickerProv
       
       if (imageBytes.isNotEmpty) {
         final timestamp = DateTime.now().millisecondsSinceEpoch;
-        final file = File('/storage/emulated/0/Download/love_memo_$timestamp.jpg');
-        await file.writeAsBytes(imageBytes);
-        debugPrint("Gallery save result: success (${file.path})");
-        
+        bool savedToDownloads = false;
+        if (Platform.isAndroid) {
+          try {
+            final file = File('/storage/emulated/0/Download/love_memo_$timestamp.png');
+            await file.writeAsBytes(imageBytes);
+            savedToDownloads = true;
+          } catch (e) {
+            debugPrint('Download folder save failed: $e');
+          }
+        }
+        if (!savedToDownloads) {
+          // iOS (and Android fallback): the share sheet has "Save Image".
+          final tmp = await getTemporaryDirectory();
+          final file = File('${tmp.path}/love_memo_$timestamp.png');
+          await file.writeAsBytes(imageBytes);
+          if (!mounted) return;
+          final box = context.findRenderObject() as RenderBox?;
+          await Share.shareXFiles(
+            [XFile(file.path, mimeType: 'image/png')],
+            text: 'Our Love Memo 💕',
+            sharePositionOrigin: box == null ? null : box.localToGlobal(Offset.zero) & box.size,
+          );
+          return;
+        }
+
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              content: Text('Saved to your photo gallery! ✨', style: GoogleFonts.poppins(color: Colors.white, fontWeight: FontWeight.bold)),
+              content: Text('Saved to your Downloads folder! ✨', style: GoogleFonts.poppins(color: Colors.white, fontWeight: FontWeight.bold)),
               backgroundColor: const Color(0xFFFF477E),
               behavior: SnackBarBehavior.floating,
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),

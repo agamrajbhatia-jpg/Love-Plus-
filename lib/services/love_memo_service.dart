@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:typed_data';
 import 'package:firebase_ai/firebase_ai.dart';
 
@@ -17,6 +18,58 @@ class LoveMemoService {
     } catch (e) {
       return "Even though my heart is full, I couldn't find the right words right now... (Error: $e)";
     }
+  }
+
+  /// Makes the AI couple photo for the photo editor with Gemini's image model
+  /// ("Nano Banana") through Firebase AI Logic, using both partners' photos as
+  /// the identity reference. Returns a `data:` URL, or null if nothing came back.
+  /// Throws on a real failure so the screen can show its error.
+  Future<String?> generateCouplePhoto({
+    required String scene,
+    required Uint8List userPhoto,
+    required Uint8List partnerPhoto,
+  }) async {
+    final imageModel = FirebaseAI.vertexAI(location: 'global').generativeModel(
+      model: 'gemini-2.5-flash-image',
+      generationConfig: GenerationConfig(
+        responseModalities: [ResponseModalities.text, ResponseModalities.image],
+      ),
+    );
+
+    final cleanScene = scene.trim().isEmpty
+        ? 'a candid, cozy date night together, smiling at each other'
+        : scene.trim();
+    final prompt =
+        'Create one photorealistic, high quality photo of the couple shown in '
+        'the two reference photos: the first photo is one partner and the '
+        'second photo is the other partner. Keep each person\'s face, skin '
+        'tone, hair and identity exactly as in their reference photo. Scene: '
+        '$cleanScene. Romantic mood, cinematic soft lighting, natural poses, '
+        'shot on a 35mm lens, vivid but natural colors. No text, no watermark.';
+
+    final response = await imageModel.generateContent([
+      Content.multi([
+        TextPart(prompt),
+        InlineDataPart(_mimeOf(userPhoto), userPhoto),
+        InlineDataPart(_mimeOf(partnerPhoto), partnerPhoto),
+      ]),
+    ]).timeout(const Duration(seconds: 120));
+
+    for (final part in response.inlineDataParts) {
+      if (part.mimeType.startsWith('image/') && part.bytes.isNotEmpty) {
+        return 'data:${part.mimeType};base64,${base64Encode(part.bytes)}';
+      }
+    }
+    return null;
+  }
+
+  static String _mimeOf(Uint8List bytes) {
+    if (bytes.length > 4 && bytes[0] == 0x89 && bytes[1] == 0x50) return 'image/png';
+    if (bytes.length > 12 && bytes[8] == 0x57 && bytes[9] == 0x45) return 'image/webp';
+    if (bytes.length > 12 && bytes[4] == 0x66 && bytes[5] == 0x74 && bytes[6] == 0x79) {
+      return 'image/heic';
+    }
+    return 'image/jpeg';
   }
 
   Future<Uint8List?> generateImageScenario(Uint8List referenceImage, String scenario) async {
