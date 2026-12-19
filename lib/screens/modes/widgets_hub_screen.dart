@@ -17,6 +17,7 @@ import '../../providers/app_state.dart';
 import '../../services/home_widget_service.dart';
 import '../../services/notification_service.dart';
 import '../../widgets/bouncing_button.dart';
+import '../../widgets/keep_widgets_live_sheet.dart';
 
 // ─────────────────────────────────────────────
 // Design Tokens
@@ -967,6 +968,10 @@ class _WidgetsHubScreenState extends State<WidgetsHubScreen>
               _buildStaggeredEntrance(0, _buildHeader()),
               const SizedBox(height: 18),
               _buildStaggeredEntrance(1, _buildPillSwitcher()),
+              if (KeepWidgetsLive.isSupported) ...[
+                const SizedBox(height: 12),
+                _buildStaggeredEntrance(1, _buildKeepLiveRow()),
+              ],
               const SizedBox(height: 22),
               _buildStaggeredEntrance(
                 2,
@@ -1111,6 +1116,57 @@ class _WidgetsHubScreenState extends State<WidgetsHubScreen>
           ),
         ),
       ],
+    );
+  }
+
+  // ───────────────────────────────────────────
+  //  KEEP WIDGETS LIVE (Android) — re-opens the background-setting guide
+  // ───────────────────────────────────────────
+  Widget _buildKeepLiveRow() {
+    return BouncingButton(
+      onTap: () => KeepWidgetsLive.show(context),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            colors: [
+              _kPink.withOpacity(0.18),
+              _kViolet.withOpacity(0.14),
+            ],
+            begin: Alignment.centerLeft,
+            end: Alignment.centerRight,
+          ),
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: _kPinkSoft.withOpacity(0.4), width: 1),
+        ),
+        child: Row(
+          children: [
+            const Icon(CupertinoIcons.heart_circle_fill, color: _kPinkSoft, size: 20),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    'Keep widgets live',
+                    style: GoogleFonts.poppins(
+                      color: Colors.white,
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  Text(
+                    'Update without opening the app',
+                    style: GoogleFonts.poppins(color: Colors.white60, fontSize: 11.5),
+                  ),
+                ],
+              ),
+            ),
+            const Icon(CupertinoIcons.chevron_right, color: Colors.white54, size: 16),
+          ],
+        ),
+      ),
     );
   }
 

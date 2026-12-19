@@ -15,6 +15,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'partner_notification_watcher.dart';
 import '../utils/firestore_image.dart';
+import '../widgets/keep_widgets_live_sheet.dart';
 
 /// A scribble received from the partner (bytes already saved to disk).
 class ReceivedScribble {
@@ -1120,6 +1121,9 @@ class _WidgetResumeObserver with WidgetsBindingObserver {
     if (now.difference(_lastSync) < const Duration(seconds: 5)) return;
     _lastSync = now;
     unawaited(HomeWidgetService.syncFromFirestoreInBackground());
+    // Back from the home screen, perhaps having just added a widget: on Android,
+    // offer the background setting that keeps it updating with the app closed.
+    unawaited(KeepWidgetsLive.maybeShow());
   }
 }
 

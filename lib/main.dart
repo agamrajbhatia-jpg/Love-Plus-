@@ -11,6 +11,7 @@ import 'screens/home_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'widgets/romantic_loading_overlay.dart';
+import 'widgets/keep_widgets_live_sheet.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'firebase_options.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -116,6 +117,7 @@ class MyApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MaterialApp(
       title: 'Love Plus',
+      navigatorKey: KeepWidgetsLive.navigatorKey,
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         colorScheme: ColorScheme.fromSeed(

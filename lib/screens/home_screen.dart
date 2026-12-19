@@ -21,6 +21,7 @@ import '../services/ad_service.dart';
 import '../widgets/feature_walkthrough_modal.dart';
 import '../widgets/edit_nickname_dialog.dart';
 import '../widgets/whats_new_dialog.dart';
+import '../widgets/keep_widgets_live_sheet.dart';
 import '../config/features.dart';
 
 /// Standalone, RepaintBoundary-isolated background gradient widget that smoothly
@@ -427,6 +428,15 @@ class _HomeScreenState extends State<HomeScreen> {
                                 _currentIndex = index;
                                 if (index != 4) isNavCollapsed = false;
                               });
+                              if (index == widgetsTabIndex && KeepWidgetsLive.isSupported) {
+                                // Android: offer the background setting that keeps
+                                // the home screen widgets updating with the app closed.
+                                Future.delayed(const Duration(milliseconds: 700), () {
+                                  if (mounted && _currentIndex == widgetsTabIndex) {
+                                    KeepWidgetsLive.maybeShow(context: context, fromWidgetsHub: true);
+                                  }
+                                });
+                              }
                             },
                             type: BottomNavigationBarType.fixed,
                             backgroundColor: Colors.transparent,
