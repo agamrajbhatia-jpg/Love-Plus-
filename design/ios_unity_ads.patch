@@ -1,0 +1,183 @@
+warning: LF will be replaced by CRLF in ios/Runner/AppDelegate.swift.
+The file will have its original line endings in your working directory
+warning: LF will be replaced by CRLF in ios/Runner/Info.plist.
+The file will have its original line endings in your working directory
+diff --git a/ios/Runner/AppDelegate.swift b/ios/Runner/AppDelegate.swift
+index 7286ef5..4b4cf88 100644
+--- a/ios/Runner/AppDelegate.swift
++++ b/ios/Runner/AppDelegate.swift
+@@ -1,6 +1,7 @@
+ import Flutter
+ import UIKit
+ import GoogleMaps
++import AppTrackingTransparency
+ 
+ @main
+ @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
+@@ -16,6 +17,37 @@ import GoogleMaps
+   // plugins register once the implicit Flutter engine exists.
+   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
+     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
++    registerTrackingChannel(engineBridge.pluginRegistry)
++  }
++
++  // App Tracking Transparency prompt for Unity Ads (lib/services/ad_service.dart).
++  private func registerTrackingChannel(_ registry: FlutterPluginRegistry) {
++    guard let registrar = registry.registrar(forPlugin: "LovePlusTracking") else { return }
++    let channel = FlutterMethodChannel(name: "loveplus/tracking", binaryMessenger: registrar.messenger())
++    channel.setMethodCallHandler { call, result in
++      guard call.method == "request" else {
++        result(FlutterMethodNotImplemented)
++        return
++      }
++      // iOS only shows the prompt while the app is active, so wait for that.
++      func ask(_ triesLeft: Int) {
++        if UIApplication.shared.applicationState != .active && triesLeft > 0 {
++          DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { ask(triesLeft - 1) }
++          return
++        }
++        ATTrackingManager.requestTrackingAuthorization { status in
++          DispatchQueue.main.async {
++            switch status {
++            case .authorized: result("authorized")
++            case .denied: result("denied")
++            case .restricted: result("restricted")
++            default: result("notDetermined")
++            }
++          }
++        }
++      }
++      DispatchQueue.main.async { ask(10) }
++    }
+   }
+ }
+ 
+diff --git a/ios/Runner/Info.plist b/ios/Runner/Info.plist
+index dde82b7..44206d1 100644
+--- a/ios/Runner/Info.plist
++++ b/ios/Runner/Info.plist
+@@ -93,6 +93,15 @@
+ 			</array>
+ 		</dict>
+ 	</dict>
++	<key>NSUserTrackingUsageDescription</key>
++	<string>Love Plus is free thanks to ads. Allowing tracking lets us show you ads that are more relevant to you.</string>
++	<key>SKAdNetworkItems</key>
++	<array>
++		<dict>
++			<key>SKAdNetworkIdentifier</key>
++			<string>4dzt52r2t5.skadnetwork</string>
++		</dict>
++	</array>
+ 	<key>ITSAppUsesNonExemptEncryption</key>
+ 	<false/>
+ 	<key>UIBackgroundModes</key>
+diff --git a/lib/services/ad_service.dart b/lib/services/ad_service.dart
+index 950598a..32c592e 100644
+--- a/lib/services/ad_service.dart
++++ b/lib/services/ad_service.dart
+@@ -2,6 +2,7 @@ import 'dart:io';
+ import 'dart:async';
+ import 'package:flutter/foundation.dart';
+ import 'package:flutter/material.dart';
++import 'package:flutter/services.dart' show MethodChannel;
+ import 'package:google_mobile_ads/google_mobile_ads.dart'
+     show ConsentForm, ConsentInformation, ConsentRequestParameters, FormError;
+ import 'package:unity_ads_plugin/unity_ads_plugin.dart';
+@@ -30,13 +31,33 @@ class AdService {
+   /// the end skips the Game Zone 5-minute cooldown (never the daily limit).
+   static const String unityAndroidRewardedId = 'BP_Rewarded_Android';
+ 
++  /// Monetization > Apps > Love Plus > iOS (Apple) "Game ID" (digits only).
++  /// Empty keeps ads off on iOS.
++  static const String unityIosGameId = '';
++
++  /// Monetization > Ad Units: the iOS banner ad unit.
++  static const String unityIosBannerId = 'BP_Banner_iOS';
++
++  /// Monetization > Ad Units: the iOS rewarded ad unit.
++  static const String unityIosRewardedId = 'BP_Rewarded_iOS';
++
++  static String get _gameId => Platform.isIOS ? unityIosGameId : unityAndroidGameId;
++  static String get _rewardedId =>
++      Platform.isIOS ? unityIosRewardedId : unityAndroidRewardedId;
++
++  /// Native App Tracking Transparency prompt (ios/Runner/AppDelegate.swift).
++  static const MethodChannel _trackingChannel = MethodChannel('loveplus/tracking');
++
+   /// Check if the current user is premium (and therefore should see no ads)
+   static bool isUserPremium = false;
+ 
+-  /// Ads run on Android only. They stay off on iOS until the iOS app has its
+-  /// own ad setup, App Tracking Transparency prompt and updated privacy labels.
+-  static bool get adsEnabled =>
+-      !kIsWeb && Platform.isAndroid && unityAndroidGameId.isNotEmpty;
++  /// Ads run on Android and iOS once that platform's Unity Game ID is set.
++  static bool get adsEnabled {
++    if (kIsWeb) return false;
++    if (Platform.isAndroid) return unityAndroidGameId.isNotEmpty;
++    if (Platform.isIOS) return unityIosGameId.isNotEmpty;
++    return false;
++  }
+ 
+   /// True once Unity Ads has finished initializing (banners wait for it).
+   static final ValueNotifier<bool> isSdkReady = ValueNotifier<bool>(false);
+@@ -59,7 +80,7 @@ class AdService {
+     if (isRewardedReady.value || _rewardedLoading) return;
+     _rewardedLoading = true;
+     UnityAds.load(
+-      placementId: unityAndroidRewardedId,
++      placementId: _rewardedId,
+       onComplete: (placementId) {
+         _rewardedLoading = false;
+         isRewardedReady.value = true;
+@@ -89,7 +110,7 @@ class AdService {
+ 
+     try {
+       await UnityAds.showVideoAd(
+-        placementId: unityAndroidRewardedId,
++        placementId: _rewardedId,
+         onComplete: (placementId) {
+           debugPrint('Unity Ads: rewarded completed ($placementId)');
+           finish(true);
+@@ -123,6 +144,7 @@ class AdService {
+   static String get bannerAdUnitId {
+     if (kIsWeb) return '';
+     if (Platform.isAndroid) return unityAndroidBannerId;
++    if (Platform.isIOS) return unityIosBannerId;
+     return '';
+   }
+ 
+@@ -137,6 +159,7 @@ class AdService {
+     if (!kDebugMode) {
+       await _requestConsent();
+     }
++    await _requestTracking();
+     await _initUnityAds();
+   }
+ 
+@@ -176,11 +199,23 @@ class AdService {
+     });
+   }
+ 
++  /// iOS: Apple's "Allow tracking?" prompt, shown once. Unity Ads only uses
++  /// the advertising ID if the user allows it; ads still show either way.
++  static Future<void> _requestTracking() async {
++    if (!Platform.isIOS) return;
++    try {
++      final status = await _trackingChannel.invokeMethod<String>('request');
++      debugPrint('Ads: tracking permission: $status');
++    } catch (e) {
++      debugPrint('Ads: tracking prompt error: $e');
++    }
++  }
++
+   static Future<void> _initUnityAds() async {
+     if (isSdkReady.value) return;
+     try {
+       await UnityAds.init(
+-        gameId: unityAndroidGameId,
++        gameId: _gameId,
+         // Debug builds get Unity test ads, so it's safe to tap them.
+         testMode: kDebugMode,
+         onComplete: () {
