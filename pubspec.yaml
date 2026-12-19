@@ -90,6 +90,7 @@ flutter:
     - assets/sounds/laughter.wav
     - assets/sounds/cute_noise.wav
     - assets/logo.png
+    - assets/logo_round.png
     - assets/images/app_logo.png
 
 dependency_overrides:

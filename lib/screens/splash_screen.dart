@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -13,15 +15,15 @@ import 'home_screen.dart';
 import 'onboarding_screen.dart';
 import 'welcome_screen.dart';
 
-/// Artistic, ultra-smooth 1.4-second brand reveal splash screen for Love Plus.
-/// Features:
-/// 1. Luxurious rose-pink & velvet-berry gradient (#2A081C -> #4A0E31 -> #1F0616)
-///    with warm radial center blooms (#FF2E93 at 32%, #FF75A0 at 24%)
-/// 2. Floating glassmorphic light motes & micro-hearts in glowing rose-pink
-/// 3. Inset circular ClipOval (scale 1.05) with neon rose-pink rim border
-///    and dual #FF2E93 / #FF85B3 bloom — ZERO black square box bleed!
-/// 4. Minimal, softly glowing tagline ("Two hearts. One space.") in refined sans-serif
-/// 5. Non-blocking concurrent auth/data initialization and 300ms silky cross-fade + zoom handoff.
+/// "Rose dusk" animated opening intro for Love Plus (about 2.6 s).
+///
+/// 1. Blush sky fades in and a soft white light blooms in the middle.
+/// 2. A frosted glass disc pops in; the logo rises into it from a blur and
+///    settles inside a pearl rim (the round-cropped logo, no black corners).
+/// 3. A light sweep crosses the logo while two ripples spread out.
+/// 4. "Love Plus" writes in letter by letter in a plum-to-rose serif.
+/// 5. A thin rose line draws, the tagline eases open and hearts drift up.
+/// Auth and data load in parallel; the app opens once both are done.
 class AnimatedSplashScreen extends StatefulWidget {
   const AnimatedSplashScreen({super.key});
 
@@ -31,18 +33,12 @@ class AnimatedSplashScreen extends StatefulWidget {
 
 class _AnimatedSplashScreenState extends State<AnimatedSplashScreen>
     with TickerProviderStateMixin {
-  late final AnimationController _mainController;
-  late final AnimationController _ambientController;
+  static const _introMs = 2600;
+  static const _plum = Color(0xFF7A1048);
+  static const _rose = Color(0xFFC2185B);
 
-  late final Animation<double> _logoScale;
-  late final Animation<double> _logoOpacity;
-  late final Animation<double> _auraPulse;
-  late final Animation<double> _ringScale;
-  late final Animation<double> _ringOpacity;
-  late final Animation<double> _ringFadeOut;
-  late final Animation<double> _textOpacity;
-  late final Animation<double> _textSlide;
-  late final Animation<double> _letterSpacing;
+  late final AnimationController _intro;
+  late final AnimationController _ambient;
 
   Widget? _preloadedTargetRoute;
   bool _isAnimationComplete = false;
@@ -52,109 +48,41 @@ class _AnimatedSplashScreenState extends State<AnimatedSplashScreen>
   @override
   void initState() {
     super.initState();
+    SystemChrome.setSystemUIOverlayStyle(SystemUiOverlayStyle.dark);
 
-    // 1. Main 1.4-second reveal sequence
-    _mainController = AnimationController(
+    _intro = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 1400),
+      duration: const Duration(milliseconds: _introMs),
     );
-
-    // 2. Ambient continuous breathing & motes loop (3.6s loop)
-    _ambientController = AnimationController(
+    _ambient = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 3600),
+      duration: const Duration(milliseconds: 4200),
     )..repeat();
 
-    // Logo entrance: smooth scale emergence 0.88 -> 1.0 (0ms to 700ms)
-    _logoScale = Tween<double>(begin: 0.88, end: 1.0).animate(
-      CurvedAnimation(
-        parent: _mainController,
-        curve: const Interval(0.0, 0.50, curve: Curves.easeOutCubic),
-      ),
-    );
-
-    // Logo opacity: 0.0 -> 1.0 (0ms to 380ms)
-    _logoOpacity = Tween<double>(begin: 0.0, end: 1.0).animate(
-      CurvedAnimation(
-        parent: _mainController,
-        curve: const Interval(0.0, 0.27, curve: Curves.easeOut),
-      ),
-    );
-
-    // Aura backlight emergence: (100ms to 650ms)
-    _auraPulse = Tween<double>(begin: 0.0, end: 1.0).animate(
-      CurvedAnimation(
-        parent: _mainController,
-        curve: const Interval(0.07, 0.46, curve: Curves.easeOutQuad),
-      ),
-    );
-
-    // Expanding delicate glass light-ring: 0.88 -> 1.50
-    _ringScale = Tween<double>(begin: 0.88, end: 1.50).animate(
-      CurvedAnimation(
-        parent: _mainController,
-        curve: const Interval(0.12, 0.72, curve: Curves.easeOutCubic),
-      ),
-    );
-
-    _ringOpacity = Tween<double>(begin: 0.0, end: 1.0).animate(
-      CurvedAnimation(
-        parent: _mainController,
-        curve: const Interval(0.12, 0.38, curve: Curves.easeOut),
-      ),
-    );
-
-    _ringFadeOut = Tween<double>(begin: 1.0, end: 0.0).animate(
-      CurvedAnimation(
-        parent: _mainController,
-        curve: const Interval(0.38, 0.72, curve: Curves.easeIn),
-      ),
-    );
-
-    // Staggered tagline opacity: (500ms to 920ms)
-    _textOpacity = Tween<double>(begin: 0.0, end: 1.0).animate(
-      CurvedAnimation(
-        parent: _mainController,
-        curve: const Interval(0.35, 0.65, curve: Curves.easeOut),
-      ),
-    );
-
-    // Staggered tagline slide: Offset(0, 8) -> Offset.zero (500ms to 980ms)
-    _textSlide = Tween<double>(begin: 8.0, end: 0.0).animate(
-      CurvedAnimation(
-        parent: _mainController,
-        curve: const Interval(0.35, 0.70, curve: Curves.easeOutCubic),
-      ),
-    );
-
-    // Subtitle letter spacing expansion: 2.2 -> 3.4 (500ms to 1150ms)
-    _letterSpacing = Tween<double>(begin: 2.2, end: 3.4).animate(
-      CurvedAnimation(
-        parent: _mainController,
-        curve: const Interval(0.35, 0.80, curve: Curves.easeOutCubic),
-      ),
-    );
-
-    // Start 1.4-second reveal animation
-    _mainController.forward().then((_) {
+    _intro.forward().then((_) {
       if (!_isDisposed && mounted) {
-        setState(() {
-          _isAnimationComplete = true;
-        });
+        _isAnimationComplete = true;
         _attemptHandoff();
       }
     });
 
-    // Run background auth and data init concurrently
     _initializeTargetRoute();
   }
 
   @override
   void dispose() {
     _isDisposed = true;
-    _mainController.dispose();
-    _ambientController.dispose();
+    _intro.dispose();
+    _ambient.dispose();
     super.dispose();
+  }
+
+  /// Progress (0..1) of the intro between [startMs] and [endMs].
+  double _seg(int startMs, int endMs, [Curve curve = Curves.easeOutCubic]) {
+    final t = _intro.value * _introMs;
+    if (t <= startMs) return 0;
+    if (t >= endMs) return 1;
+    return curve.transform((t - startMs) / (endMs - startMs));
   }
 
   /// Concurrent non-blocking auth & target route pre-resolution
@@ -261,351 +189,363 @@ class _AnimatedSplashScreenState extends State<AnimatedSplashScreen>
 
   @override
   Widget build(BuildContext context) {
+    final size = MediaQuery.of(context).size;
+    final heroSize = math.min(size.width * 0.58, 300.0);
+
     return Scaffold(
-      backgroundColor: const Color(0xFF2A081C),
-      body: RepaintBoundary(
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            // 1. Lush Romantic Rose-Pink & Velvet-Berry Backdrop with Warm Radial Center Blooms
-            AnimatedBuilder(
-              animation: _ambientController,
-              builder: (context, child) {
-                return CustomPaint(
-                  painter: _AuroraBackdropPainter(
-                    ambientProgress: _ambientController.value,
+      backgroundColor: const Color(0xFFFFF5F8),
+      body: AnimatedBuilder(
+        animation: Listenable.merge([_intro, _ambient]),
+        builder: (context, _) {
+          final sky = _seg(0, 700, Curves.easeOut);
+          final bloom = _seg(150, 1350);
+          final disc = _seg(350, 1150, Curves.easeOutBack);
+          final logo = _seg(550, 1450, Curves.easeOutBack);
+          final logoFade = _seg(550, 1100, Curves.easeOut);
+          final sweep = _seg(1350, 2250, Curves.easeInOut);
+          final ripple1 = _seg(1050, 2450, Curves.easeOut);
+          final ripple2 = _seg(1300, 2600, Curves.easeOut);
+          final rule = _seg(2050, 2600);
+          final tag = _seg(2150, 2600, Curves.easeOut);
+
+          return Stack(
+            fit: StackFit.expand,
+            children: [
+              // 1. Blush sky + soft centre bloom.
+              Opacity(
+                opacity: sky,
+                child: const DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [
+                        Color(0xFFFFF7F3),
+                        Color(0xFFFFE6EE),
+                        Color(0xFFF8C9DE),
+                        Color(0xFFEAA6CB),
+                      ],
+                      stops: [0.0, 0.42, 0.76, 1.0],
+                    ),
                   ),
-                  size: Size.infinite,
-                );
-              },
-            ),
-
-            // 2. Floating Glassmorphic Light Motes & Micro-Hearts in Glowing Rose-Pink
-            AnimatedBuilder(
-              animation: _ambientController,
-              builder: (context, child) {
-                return CustomPaint(
-                  painter: _LightMotesPainter(
-                    progress: _ambientController.value,
+                ),
+              ),
+              Align(
+                alignment: const Alignment(0, -0.18),
+                child: Opacity(
+                  opacity: bloom,
+                  child: Transform.scale(
+                    scale: 0.6 + 0.4 * bloom,
+                    child: Container(
+                      width: size.width * 1.15,
+                      height: size.width * 1.15,
+                      decoration: const BoxDecoration(
+                        shape: BoxShape.circle,
+                        gradient: RadialGradient(
+                          colors: [
+                            Color(0xF2FFFFFF),
+                            Color(0x80FFFFFF),
+                            Color(0x00FFFFFF),
+                          ],
+                          stops: [0.0, 0.35, 0.66],
+                        ),
+                      ),
+                    ),
                   ),
-                  size: Size.infinite,
-                );
-              },
-            ),
+                ),
+              ),
 
-            // 3. Hero Emblem & Minimal Tagline
-            Center(
-              child: AnimatedBuilder(
-                animation: _mainController,
-                builder: (context, child) {
-                  final scale = _logoScale.value;
-                  final opacity = _logoOpacity.value;
-                  final aura = _auraPulse.value;
-                  final rScale = _ringScale.value;
-                  final rAlpha = (_ringOpacity.value * _ringFadeOut.value).clamp(0.0, 1.0);
-                  final textAlpha = _textOpacity.value;
-                  final textDy = _textSlide.value;
-                  final spacing = _letterSpacing.value;
+              // 5b. Hearts drifting up after the name lands.
+              if (_intro.value > 0.8)
+                CustomPaint(
+                  painter: _RisingHeartsPainter(
+                    progress: _ambient.value,
+                    fadeIn: _seg(2100, 2600),
+                  ),
+                ),
 
-                  return Opacity(
-                    opacity: opacity,
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        // Logo Orb Stack with Expanding Dissolving Light-Ring
-                        SizedBox(
-                          width: 176,
-                          height: 176,
-                          child: Stack(
-                            alignment: Alignment.center,
-                            children: [
-                              // Expanding delicate rose-pink glass light-ring
-                              if (rAlpha > 0.01)
-                                Transform.scale(
-                                  scale: rScale,
-                                  child: Opacity(
-                                    opacity: rAlpha,
-                                    child: Container(
-                                      width: 154,
-                                      height: 154,
-                                      decoration: BoxDecoration(
-                                        shape: BoxShape.circle,
-                                        border: Border.all(
-                                          color: const Color(0xFFFF7EB3).withOpacity(0.55),
-                                          width: 1.5,
+              // Centre column: hero, name, rule, tagline.
+              Align(
+                alignment: const Alignment(0, -0.12),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    SizedBox(
+                      width: heroSize,
+                      height: heroSize,
+                      child: Stack(
+                        alignment: Alignment.center,
+                        children: [
+                          // Ripples.
+                          for (final (r, c) in [
+                            (ripple1, Colors.white),
+                            (ripple2, const Color(0xFFEC407A)),
+                          ])
+                            if (r > 0 && r < 1)
+                              Transform.scale(
+                                scale: 1 + 0.45 * r,
+                                child: Container(
+                                  decoration: BoxDecoration(
+                                    shape: BoxShape.circle,
+                                    border: Border.all(
+                                      color: c.withOpacity(0.9 * (1 - r)),
+                                      width: 1.5,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                          // 2. Frosted glass disc.
+                          Opacity(
+                            opacity: disc.clamp(0.0, 1.0),
+                            child: Transform.scale(
+                              scale: 0.8 + 0.2 * disc,
+                              child: ClipOval(
+                                child: BackdropFilter(
+                                  filter: ui.ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+                                  child: Container(
+                                    decoration: BoxDecoration(
+                                      shape: BoxShape.circle,
+                                      gradient: LinearGradient(
+                                        begin: Alignment.topLeft,
+                                        end: Alignment.bottomRight,
+                                        colors: [
+                                          Colors.white.withOpacity(0.75),
+                                          Colors.white.withOpacity(0.12),
+                                          Colors.white.withOpacity(0.30),
+                                        ],
+                                        stops: const [0.0, 0.6, 1.0],
+                                      ),
+                                      border: Border.all(
+                                        color: Colors.white.withOpacity(0.85),
+                                        width: 1,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                          // Logo rising in from a blur, with a pearl rim and light sweep.
+                          Opacity(
+                            opacity: logoFade,
+                            child: Transform.translate(
+                              offset: Offset(0, 18 * (1 - logo)),
+                              child: Transform.scale(
+                                scale: 0.7 + 0.3 * logo,
+                                child: ImageFiltered(
+                                  imageFilter: ui.ImageFilter.blur(
+                                    sigmaX: 8 * (1 - logoFade) + 0.001,
+                                    sigmaY: 8 * (1 - logoFade) + 0.001,
+                                  ),
+                                  child: Container(
+                                    width: heroSize * 0.74,
+                                    height: heroSize * 0.74,
+                                    decoration: BoxDecoration(
+                                      shape: BoxShape.circle,
+                                      boxShadow: [
+                                        const BoxShadow(color: Colors.white, spreadRadius: 3),
+                                        BoxShadow(
+                                          color: Colors.white.withOpacity(0.35),
+                                          spreadRadius: 9,
                                         ),
-                                        boxShadow: [
-                                          BoxShadow(
-                                            color: const Color(0xFFFF2E93).withOpacity(0.38),
-                                            blurRadius: 20,
-                                            spreadRadius: 2,
+                                        BoxShadow(
+                                          color: const Color(0xFF96145A).withOpacity(0.35),
+                                          blurRadius: 44,
+                                          offset: const Offset(0, 22),
+                                        ),
+                                      ],
+                                    ),
+                                    child: ClipOval(
+                                      child: Stack(
+                                        fit: StackFit.expand,
+                                        children: [
+                                          Image.asset(
+                                            'assets/logo_round.png',
+                                            fit: BoxFit.cover,
+                                            filterQuality: FilterQuality.high,
                                           ),
+                                          if (sweep > 0 && sweep < 1)
+                                            FractionalTranslation(
+                                              translation: Offset(-1.2 + 2.6 * sweep, 0),
+                                              child: Transform.rotate(
+                                                angle: 0.35,
+                                                child: Container(
+                                                  decoration: BoxDecoration(
+                                                    gradient: LinearGradient(
+                                                      colors: [
+                                                        Colors.white.withOpacity(0),
+                                                        Colors.white.withOpacity(0.6),
+                                                        Colors.white.withOpacity(0),
+                                                      ],
+                                                      stops: const [0.35, 0.5, 0.65],
+                                                    ),
+                                                  ),
+                                                ),
+                                              ),
+                                            ),
                                         ],
                                       ),
                                     ),
                                   ),
                                 ),
-
-                              // Full-size Love+ Plus neon glass orb
-                              // Circular ClipOval (scale 1.05) ensures ZERO black corners ever bleed through
-                              Transform.scale(
-                                scale: scale,
-                                child: Container(
-                                  width: 154,
-                                  height: 154,
-                                  decoration: BoxDecoration(
-                                    shape: BoxShape.circle,
-                                    border: Border.all(
-                                      color: const Color(0xFFFF7EB3).withOpacity(0.45),
-                                      width: 1.5,
-                                    ),
-                                    boxShadow: [
-                                      // Primary neon magenta bloom
-                                      BoxShadow(
-                                        color: const Color(0xFFFF2E93).withOpacity(0.50 * aura),
-                                        blurRadius: 42 * aura + 10,
-                                        spreadRadius: 3 * aura,
-                                      ),
-                                      // Secondary soft rose halo
-                                      BoxShadow(
-                                        color: const Color(0xFFFF85B3).withOpacity(0.35 * aura),
-                                        blurRadius: 26 * aura + 6,
-                                        spreadRadius: 1 * aura,
-                                      ),
-                                    ],
-                                  ),
-                                  child: ClipOval(
-                                    child: Transform.scale(
-                                      scale: 1.05, // Inset by 2-3px so zero black square edges bleed
-                                      child: Image.asset(
-                                        'assets/logo.png',
-                                        width: 154,
-                                        height: 154,
-                                        fit: BoxFit.cover,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(height: 24),
-
-                        // Sleek, minimal softly glowing tagline
-                        Transform.translate(
-                          offset: Offset(0, textDy),
-                          child: Opacity(
-                            opacity: textAlpha,
-                            child: Text(
-                              'Two hearts. One space.',
-                              style: GoogleFonts.poppins(
-                                fontSize: 14.0,
-                                fontWeight: FontWeight.w400,
-                                color: Colors.white.withOpacity(0.90),
-                                letterSpacing: spacing,
-                                shadows: [
-                                  Shadow(
-                                    color: const Color(0xFFFF2E93).withOpacity(0.60),
-                                    blurRadius: 18,
-                                  ),
-                                  Shadow(
-                                    color: const Color(0xFFFF85B3).withOpacity(0.40),
-                                    blurRadius: 28,
-                                  ),
-                                ],
                               ),
                             ),
                           ),
-                        ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 34),
+
+                    // 4. Name, letter by letter.
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        for (var i = 0; i < 'Love Plus'.length; i++)
+                          _letter('Love Plus'[i], _seg(1450 + i * 70, 2000 + i * 70)),
                       ],
                     ),
-                  );
-                },
+                    const SizedBox(height: 14),
+
+                    // 5. Rose rule + tagline.
+                    Container(
+                      width: size.width * 0.38 * rule,
+                      height: 1,
+                      decoration: const BoxDecoration(
+                        gradient: LinearGradient(
+                          colors: [Color(0x00C2185B), _rose, Color(0x00C2185B)],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    Opacity(
+                      opacity: tag,
+                      child: Text(
+                        'TWO HEARTS Â· ONE SPACE',
+                        style: GoogleFonts.poppins(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w400,
+                          color: const Color(0xFF8E4A6E),
+                          letterSpacing: 1 + 3 * tag,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
+
+              // Loader + footer.
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: size.height * 0.11,
+                child: Opacity(
+                  opacity: _seg(2400, 2600),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      for (var i = 0; i < 3; i++)
+                        Container(
+                          width: 6,
+                          height: 6,
+                          margin: const EdgeInsets.symmetric(horizontal: 3.5),
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: _rose.withOpacity(
+                              0.25 + 0.75 * (0.5 + 0.5 * math.sin((_ambient.value * 3 - i * 0.17) * 2 * math.pi)).clamp(0.0, 1.0),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: size.height * 0.055,
+                child: Opacity(
+                  opacity: _seg(2450, 2600),
+                  child: Text(
+                    'FOR THE TWO OF YOU',
+                    textAlign: TextAlign.center,
+                    style: GoogleFonts.poppins(
+                      fontSize: 9.5,
+                      letterSpacing: 2.5,
+                      color: const Color(0xFF5A0F38).withOpacity(0.45),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _letter(String ch, double t) {
+    if (ch == ' ') return const SizedBox(width: 10);
+    return Opacity(
+      opacity: t,
+      child: Transform.translate(
+        offset: Offset(0, 14 * (1 - t)),
+        child: ShaderMask(
+          shaderCallback: (rect) => const LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [_plum, _rose],
+          ).createShader(rect),
+          blendMode: BlendMode.srcIn,
+          child: Text(
+            ch,
+            style: GoogleFonts.playfairDisplay(
+              fontSize: 40,
+              fontWeight: FontWeight.w700,
+              height: 1.0,
+              letterSpacing: 0.5,
+              color: Colors.white,
             ),
-          ],
+          ),
         ),
       ),
     );
   }
 }
 
-/// Lush romantic rose-pink & velvet-berry gradient (#2A081C -> #4A0E31 -> #1F0616)
-/// with warm radial center blooms (#FF2E93 at 32% opacity, #FF75A0 at 24% opacity)
-class _AuroraBackdropPainter extends CustomPainter {
-  final double ambientProgress;
+/// Small rose hearts drifting up from the bottom edge.
+class _RisingHeartsPainter extends CustomPainter {
+  _RisingHeartsPainter({required this.progress, required this.fadeIn});
 
-  const _AuroraBackdropPainter({required this.ambientProgress});
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final rect = Offset.zero & size;
-
-    // 1. Romantic rose-pink & velvet-berry base gradient (#2A081C -> #4A0E31 -> #1F0616)
-    const baseGradient = LinearGradient(
-      begin: Alignment.topCenter,
-      end: Alignment.bottomCenter,
-      colors: [
-        Color(0xFF2A081C),
-        Color(0xFF4A0E31),
-        Color(0xFF1F0616),
-      ],
-      stops: [0.0, 0.48, 1.0],
-    );
-
-    final basePaint = Paint()..shader = baseGradient.createShader(rect);
-    canvas.drawRect(rect, basePaint);
-
-    // Dynamic subtle breathing phase
-    final t = ambientProgress * 2 * math.pi;
-
-    // 2. Warm radial center bloom of #FF2E93 at 32% opacity
-    final centerBloom1 = Offset(
-      size.width * 0.50 + math.sin(t) * 14,
-      size.height * 0.46 + math.cos(t) * 12,
-    );
-    final radius1 = size.width * 0.75;
-    final paint1 = Paint()
-      ..shader = RadialGradient(
-        colors: [
-          const Color(0xFFFF2E93).withOpacity(0.32),
-          const Color(0xFFFF2E93).withOpacity(0.12),
-          Colors.transparent,
-        ],
-        stops: const [0.0, 0.50, 1.0],
-      ).createShader(
-        Rect.fromCircle(center: centerBloom1, radius: radius1),
-      );
-    canvas.drawCircle(centerBloom1, radius1, paint1);
-
-    // 3. Warm radial center bloom of #FF75A0 at 24% opacity
-    final centerBloom2 = Offset(
-      size.width * 0.52 - math.cos(t) * 16,
-      size.height * 0.48 - math.sin(t) * 14,
-    );
-    final radius2 = size.width * 0.70;
-    final paint2 = Paint()
-      ..shader = RadialGradient(
-        colors: [
-          const Color(0xFFFF75A0).withOpacity(0.24),
-          const Color(0xFFFF75A0).withOpacity(0.08),
-          Colors.transparent,
-        ],
-        stops: const [0.0, 0.55, 1.0],
-      ).createShader(
-        Rect.fromCircle(center: centerBloom2, radius: radius2),
-      );
-    canvas.drawCircle(centerBloom2, radius2, paint2);
-  }
-
-  @override
-  bool shouldRepaint(covariant _AuroraBackdropPainter oldDelegate) {
-    return oldDelegate.ambientProgress != ambientProgress;
-  }
-}
-
-/// Delicate luminous bokeh motes and micro-hearts drifting upward smoothly
-class _LightMotesPainter extends CustomPainter {
   final double progress;
+  final double fadeIn;
 
-  // 10 deterministic particles (x-factor, speed, size, isHeart, phase, colorIndex)
-  static const List<_MoteConfig> _motes = [
-    _MoteConfig(0.18, 0.12, 3.2, false, 0.2, 0),
-    _MoteConfig(0.32, 0.16, 5.0, true, 1.4, 0), // micro-heart
-    _MoteConfig(0.48, 0.09, 2.8, false, 2.7, 1),
-    _MoteConfig(0.65, 0.14, 5.5, true, 3.8, 1), // micro-heart
-    _MoteConfig(0.82, 0.11, 3.5, false, 4.9, 0),
-    _MoteConfig(0.24, 0.18, 2.5, false, 0.8, 2),
-    _MoteConfig(0.52, 0.13, 4.8, true, 2.2, 2), // micro-heart
-    _MoteConfig(0.74, 0.15, 3.0, false, 3.5, 0),
-    _MoteConfig(0.38, 0.10, 2.4, false, 5.1, 1),
-    _MoteConfig(0.88, 0.17, 3.2, false, 1.1, 2),
+  static const _hearts = [
+    [0.14, 0.00, 10.0],
+    [0.78, 0.28, 8.0],
+    [0.30, 0.52, 7.0],
+    [0.66, 0.71, 11.0],
+    [0.48, 0.40, 6.0],
   ];
-
-  static const List<Color> _colors = [
-    Color(0xFFFF2E93), // Vivid Neon Pink
-    Color(0xFFFF75A0), // Romantic Rose Pink
-    Color(0xFFFF85B3), // Soft Luminous Pink
-  ];
-
-  const _LightMotesPainter({required this.progress});
 
   @override
   void paint(Canvas canvas, Size size) {
-    for (final mote in _motes) {
-      // Upward smooth continuous wrapping position
-      final y = ((1.0 - (progress * mote.speedFactor + mote.phase / (2 * math.pi))) % 1.0) * size.height;
-      // Soft sinusoidal horizontal drift
-      final drift = math.sin(progress * 2 * math.pi + mote.phase) * 14.0;
-      final x = mote.xRel * size.width + drift;
-
-      // Soft vertical fade near edges
-      final verticalFade = math.sin((y / size.height).clamp(0.0, 1.0) * math.pi);
-      final alpha = (verticalFade * 0.45).clamp(0.0, 1.0);
-      final color = _colors[mote.colorIndex];
-
-      if (mote.isHeart) {
-        _drawMicroHeart(canvas, Offset(x, y), mote.size, color.withOpacity(alpha));
-      } else {
-        // Glowing luminous circle
-        final glowPaint = Paint()
-          ..color = color.withOpacity(alpha * 0.45)
-          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4.0);
-        canvas.drawCircle(Offset(x, y), mote.size * 1.6, glowPaint);
-
-        final corePaint = Paint()..color = color.withOpacity(alpha * 0.95);
-        canvas.drawCircle(Offset(x, y), mote.size * 0.8, corePaint);
-      }
+    for (final h in _hearts) {
+      final t = (progress + h[1]) % 1.0;
+      final y = size.height * (1.04 - 0.62 * t);
+      final x = size.width * h[0] + math.sin(t * math.pi * 2) * 8;
+      final alpha = (t < 0.15 ? t / 0.15 : 1 - (t - 0.15) / 0.85) * 0.7 * fadeIn;
+      final s = h[2] * (0.8 + 0.4 * t);
+      final paint = Paint()..color = const Color(0xFFEC6FA0).withOpacity(alpha.clamp(0.0, 1.0));
+      final path = Path()
+        ..moveTo(x, y + s * 0.35)
+        ..cubicTo(x - s, y - s * 0.3, x - s * 0.45, y - s, x, y - s * 0.45)
+        ..cubicTo(x + s * 0.45, y - s, x + s, y - s * 0.3, x, y + s * 0.35)
+        ..close();
+      canvas.drawPath(path, paint);
     }
   }
 
-  void _drawMicroHeart(Canvas canvas, Offset center, double size, Color color) {
-    final paint = Paint()
-      ..color = color
-      ..style = PaintingStyle.fill;
-
-    final path = Path();
-    final s = size * 0.8;
-    final ox = center.dx;
-    final oy = center.dy;
-
-    path.moveTo(ox, oy + s * 0.35);
-    path.cubicTo(
-      ox - s * 0.8, oy - s * 0.5,
-      ox - s * 0.8, oy - s * 1.0,
-      ox, oy - s * 0.5,
-    );
-    path.cubicTo(
-      ox + s * 0.8, oy - s * 1.0,
-      ox + s * 0.8, oy - s * 0.5,
-      ox, oy + s * 0.35,
-    );
-    path.close();
-
-    canvas.drawPath(path, paint);
-  }
-
   @override
-  bool shouldRepaint(covariant _LightMotesPainter oldDelegate) {
-    return oldDelegate.progress != progress;
-  }
-}
-
-class _MoteConfig {
-  final double xRel;
-  final double speedFactor;
-  final double size;
-  final bool isHeart;
-  final double phase;
-  final int colorIndex;
-
-  const _MoteConfig(
-    this.xRel,
-    this.speedFactor,
-    this.size,
-    this.isHeart,
-    this.phase,
-    this.colorIndex,
-  );
+  bool shouldRepaint(_RisingHeartsPainter old) =>
+      old.progress != progress || old.fadeIn != fadeIn;
 }

@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- Rich velvet-berry rose-pink background matching Love Plus animated splash (#2A081C -> #4A0E31 -> #1F0616) -->
+    <!-- Blush launch background, matching the Flutter opening screen -->
     <item>
         <shape>
             <gradient
-                android:startColor="#1F0616"
-                android:centerColor="#4A0E31"
-                android:endColor="#2A081C"
+                android:startColor="#FFDBE8"
+                android:centerColor="#FFEEF4"
+                android:endColor="#FFFAFC"
                 android:angle="90"
                 android:type="linear" />
         </shape>
