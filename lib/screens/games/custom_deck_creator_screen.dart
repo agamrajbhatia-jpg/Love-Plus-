@@ -4,6 +4,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:provider/provider.dart';
 import '../../providers/app_state.dart';
 import '../../services/firebase_gate_service.dart';
+import '../../utils/content_filter.dart';
 
 class CustomDeckCreatorScreen extends StatefulWidget {
   final String templateType;
@@ -36,7 +37,7 @@ class _CustomDeckCreatorScreenState extends State<CustomDeckCreatorScreen> {
       final uid = appState.currentUid;
 
       if (coupleId != null && uid != null) {
-        final questions = _controllers.map((c) => c.text.trim()).toList();
+        final questions = _controllers.map((c) => ContentFilter.clean(c.text.trim())).toList();
 
         String? targetUserId = appState.partnerUid;
         if ((targetUserId == null || targetUserId.isEmpty) && coupleId.contains('_')) {

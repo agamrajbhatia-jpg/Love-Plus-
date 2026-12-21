@@ -663,7 +663,7 @@ class _HypePhotoWrapperState extends State<HypePhotoWrapper> with TickerProvider
 
   void _spawnEmojis() {
     final random = Random();
-    final emojisToSpawn = ['🔥', '😍', '🥵', '❤️'];
+    final emojisToSpawn = ['🔥', '😍', '🤩', '❤️'];
     
     for (int i = 0; i < 3; i++) {
       final controller = AnimationController(
@@ -768,7 +768,7 @@ class _HypePhotoWrapperState extends State<HypePhotoWrapper> with TickerProvider
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                   children: [
-                    for (final emoji in ['🔥', '😍', '🥵', '❤️', '👏'])
+                    for (final emoji in ['🔥', '😍', '🤩', '❤️', '👏'])
                       BouncingButton(
                         onTap: () {
                           _handleHypeTap();

@@ -1273,7 +1273,7 @@ const List<String> masterBlindRanking = [
   'Cooking Class',
   'Dance Class',
   'Yoga Class',
-  'Couples Massage',
+  'Couples Cooking Class',
   'Drive-in Movie',
   'Outdoor Concert',
   'Festivals/Fairs',

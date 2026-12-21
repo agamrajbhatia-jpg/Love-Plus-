@@ -5,6 +5,7 @@ import '../../services/firebase_gate_service.dart';
 import 'package:provider/provider.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../../providers/app_state.dart';
+import '../../utils/content_filter.dart';
 import '../../widgets/dynamic_background.dart';
 import '../../widgets/glass_container.dart';
 import '../../widgets/bouncing_button.dart';
@@ -72,9 +73,9 @@ class _VisualCustomDeckCreatorScreenState extends State<VisualCustomDeckCreatorS
       for (int i = 0; i < _totalCards; i++) {
         if (widget.templateType == 'Would You Rather') {
           final q = "Would you rather ${_controllersA[i].text.trim()} or ${_controllersB[i].text.trim()}?";
-          finalQuestions.add(q);
+          finalQuestions.add(ContentFilter.clean(q));
         } else {
-          finalQuestions.add(_controllersA[i].text.trim());
+          finalQuestions.add(ContentFilter.clean(_controllersA[i].text.trim()));
         }
       }
 

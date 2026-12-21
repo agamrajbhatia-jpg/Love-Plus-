@@ -11,7 +11,7 @@ class ExpandableReactionBar extends StatefulWidget {
 class _ExpandableReactionBarState extends State<ExpandableReactionBar> with SingleTickerProviderStateMixin {
   bool _isExpanded = false;
   
-  final List<String> _emojis = ['🔥', '✨', '😍', '💋', '🥺'];
+  final List<String> _emojis = ['🔥', '✨', '😍', '💖', '🥺'];
 
   @override
   Widget build(BuildContext context) {

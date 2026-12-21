@@ -580,8 +580,8 @@ class _GameZoneScreenState extends State<GameZoneScreen> {
     final games = [
       {
         "title": "Would You Rather",
-        "subtitle": "Spicy & Sweet",
-        "icon": "🌶️",
+        "subtitle": "Fun & Sweet",
+        "icon": "🍭",
         "color": const Color(0xFFFF6B6B),
         "onTap": () {
           _handleGameTap("Would You Rather", () {
@@ -628,7 +628,7 @@ class _GameZoneScreenState extends State<GameZoneScreen> {
       },
       {
         "title": "How Mad?",
-        "subtitle": "Test the limits",
+        "subtitle": "Rate the drama",
         "icon": "😤",
         "color": const Color(0xFFFF9A9E),
         "onTap": () {

@@ -9,6 +9,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:table_calendar/table_calendar.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../widgets/glass_container.dart';
+import '../../utils/content_filter.dart';
 import '../../widgets/bouncing_button.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:provider/provider.dart';
@@ -1370,7 +1371,7 @@ class _DatesScreenState extends State<DatesScreen> with TickerProviderStateMixin
                 ElevatedButton(
                   style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFFF4D6D)),
                   onPressed: () async {
-                    final title = titleController.text.trim();
+                    final title = ContentFilter.clean(titleController.text.trim());
                     if (title.isEmpty) return;
                     final targetDate = selectedDate ?? DateTime.now();
                     Navigator.pop(ctx);

@@ -66,7 +66,7 @@ class _FeatureWalkthroughModalState extends State<FeatureWalkthroughModal> {
     {
       'title': 'Deep Conversation Decks',
       'description':
-          'Explore intimate questions, fun challenges, and spicy couple card decks crafted to spark deep conversations.',
+          'Explore meaningful questions, fun challenges, and playful couple card decks crafted to spark deep conversations.',
       'icon': Icons.auto_awesome_rounded,
       'gradient': [const Color(0xFF9B51E0), const Color(0xFF00F0FF)],
       'badge': 'GAMES & DECKS',

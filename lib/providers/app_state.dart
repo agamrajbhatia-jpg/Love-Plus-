@@ -9,6 +9,7 @@ import 'dart:io';
 import 'package:firebase_storage/firebase_storage.dart';
 import '../services/notification_service.dart';
 import '../services/home_widget_service.dart';
+import '../utils/content_filter.dart';
 import '../utils/firestore_image.dart';
 
 class ChatTheme {
@@ -596,6 +597,7 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> setUserName(String name) async {
+    name = ContentFilter.clean(name);
     userName = name;
     notifyListeners();
     if (currentUid != null) {
@@ -722,7 +724,7 @@ class AppState extends ChangeNotifier {
   ChatTheme? chatTheme;
 
   Future<void> updatePartnerNickname(String newNickname) async {
-    final trimmed = newNickname.trim();
+    final trimmed = ContentFilter.clean(newNickname.trim());
     customPartnerNickname = trimmed.isEmpty ? null : trimmed;
     notifyListeners();
 
@@ -856,13 +858,14 @@ class AppState extends ChangeNotifier {
 
   void addMessage(ChatMessage message) {
     if (currentCoupleId == null || currentUid == null) return;
+    final text = ContentFilter.clean(message.text);
     
     FirebaseFirestore.instance
       .collection('couples')
       .doc(currentCoupleId)
       .collection('messages')
       .add({
-        'text': message.text,
+        'text': text,
         'senderId': currentUid,
         'timestamp': FieldValue.serverTimestamp(),
         'type': message.type,
@@ -876,8 +879,8 @@ class AppState extends ChangeNotifier {
       partnerUid: partnerUid,
       title: '💬 New message from ${(userName != null && userName!.isNotEmpty) ? userName! : "Your partner"}',
       body: message.type == 'audio'
-          ? '🎤 Sent a voice note${message.text.isNotEmpty ? ' (${message.text})' : ''}'
-          : (message.text.isNotEmpty ? message.text : (message.imageUrl != null ? '📸 Sent a photo' : 'Sent a message')),
+          ? '🎤 Sent a voice note${text.isNotEmpty ? ' ($text)' : ''}'
+          : (text.isNotEmpty ? text : (message.imageUrl != null ? '📸 Sent a photo' : 'Sent a message')),
       type: 'chat',
       chatId: currentCoupleId,
     );
@@ -918,7 +921,7 @@ class AppState extends ChangeNotifier {
   /// Synchronously updates local status state and immediate OS Home Screen widget in 0ms (zero UI lag)
   void updateStatusOptimistic({required String emoji, required String text}) {
     userStatusEmoji = emoji.trim();
-    userStatusText = text.trim();
+    userStatusText = ContentFilter.clean(text.trim());
     userStatusUpdatedAt = DateTime.now();
     notifyListeners();
     _syncDualStatusWidget();
@@ -929,7 +932,7 @@ class AppState extends ChangeNotifier {
   Future<void> persistStatusToFirestore({required String emoji, required String text}) async {
     try {
       final cleanEmoji = emoji.trim();
-      final cleanText = text.trim();
+      final cleanText = ContentFilter.clean(text.trim());
       final prefs = await SharedPreferences.getInstance();
       if (currentUid != null) {
         await prefs.setString('user_status_emoji_$currentUid', cleanEmoji);
@@ -1195,7 +1198,7 @@ class AppState extends ChangeNotifier {
         .doc();
         
     batch.set(boardRef, {
-      'text': text,
+      'text': ContentFilter.clean(text),
       'purpose': purpose,
       'colorIndex': colorIndex,
       'isGift': isGift,

@@ -39,8 +39,8 @@ const List<Map<String, dynamic>> wouldYouRatherBank = [
     'girl_asks': { 'question': 'Would you rather...', 'optionA': 'Go on a survival reality show with me', 'optionB': 'Go on a baking reality show with me' }
   },
   {
-    'boy_asks': { 'question': 'Would you rather...', 'optionA': 'Never argue again but have zero passion', 'optionB': 'Argue every day but have intense passion' },
-    'girl_asks': { 'question': 'Would you rather...', 'optionA': 'Never argue again but have zero passion', 'optionB': 'Argue every day but have intense passion' }
+    'boy_asks': { 'question': 'Would you rather...', 'optionA': 'Never argue again but never surprise each other', 'optionB': 'Argue every day but always make up with cake' },
+    'girl_asks': { 'question': 'Would you rather...', 'optionA': 'Never argue again but never surprise each other', 'optionB': 'Argue every day but always make up with cake' }
   },
   // 11-20
   {
@@ -121,8 +121,8 @@ const List<Map<String, dynamic>> wouldYouRatherBank = [
     'girl_asks': { 'question': 'Would you rather...', 'optionA': 'Get snowed in a cabin with me', 'optionB': 'Stranded on a deserted island with me' }
   },
   {
-    'boy_asks': { 'question': 'Would you rather...', 'optionA': 'Have a massive public proposal', 'optionB': 'Have a quiet, intimate proposal at home' },
-    'girl_asks': { 'question': 'Would you rather...', 'optionA': 'Have a massive public proposal', 'optionB': 'Have a quiet, intimate proposal at home' }
+    'boy_asks': { 'question': 'Would you rather...', 'optionA': 'Have a massive public proposal', 'optionB': 'Have a quiet, cozy proposal at home' },
+    'girl_asks': { 'question': 'Would you rather...', 'optionA': 'Have a massive public proposal', 'optionB': 'Have a quiet, cozy proposal at home' }
   }
 ];
 
@@ -224,7 +224,7 @@ const List<Map<String, dynamic>> howWellDoYouKnowMeBank = [
   },
   {
     'boy_asks': { 'question': 'What is my favorite board game or card game?', 'options': ['Poker', 'Monopoly', 'Catan', 'Chess'] },
-    'girl_asks': { 'question': 'What is my favorite board game or card game?', 'options': ['Uno', 'Scrabble', 'Cards Against Humanity', 'Twister'] }
+    'girl_asks': { 'question': 'What is my favorite board game or card game?', 'options': ['Uno', 'Scrabble', 'Exploding Kittens', 'Twister'] }
   },
   {
     'boy_asks': { 'question': 'If I could travel anywhere tomorrow, where would I go?', 'options': ['Las Vegas', 'Amsterdam', 'Brazil', 'Australia'] },
@@ -255,7 +255,7 @@ const List<Map<String, dynamic>> howWellDoYouKnowMeBank = [
 const List<Map<String, dynamic>> scenarioScaleBank = [
   // 1-10
   {
-    'boy_asks': 'You get \$50,000, but you have to let your GF scroll through your entire search history and camera roll unsupervised.',
+    'boy_asks': 'You get \$50,000, but you have to let your GF scroll through your entire shopping history and to-do list unsupervised.',
     'girl_asks': 'Your BF offers to pay for an all-expenses-paid luxury vacation, but HE packs your suitcase completely blind.'
   },
   {
@@ -276,7 +276,7 @@ const List<Map<String, dynamic>> scenarioScaleBank = [
   },
   {
     'boy_asks': 'Your GF asks you to wear matching, heavily coordinated outfits to a very public event.',
-    'girl_asks': 'Your BF asks you to dye your hair a crazy, unnatural color because he thinks it would look hot.'
+    'girl_asks': 'Your BF asks you to dye your hair a crazy, unnatural color because he thinks it would look cool.'
   },
   {
     'boy_asks': 'Moving to a brand new city where you know absolutely nobody, strictly for your GF’s dream job.',
@@ -297,7 +297,7 @@ const List<Map<String, dynamic>> scenarioScaleBank = [
   // 11-20
   {
     'boy_asks': 'Faking a highly elaborate injury just to get out of attending a wedding you don’t want to go to.',
-    'girl_asks': 'Agreeing to a strict "no phones in the bedroom" rule for the entire rest of your relationship.'
+    'girl_asks': 'Agreeing to a strict "no phones at the dinner table" rule for the entire rest of your relationship.'
   },
   {
     'boy_asks': 'Going a full month without internet or video games just to win a \$500 bet against your GF.',
@@ -324,7 +324,7 @@ const List<Map<String, dynamic>> scenarioScaleBank = [
     'girl_asks': 'Your BF accidentally shrinks all your favorite sweaters in the wash.'
   },
   {
-    'boy_asks': 'Your GF wants to roleplay as vampires for an entire weekend.',
+    'boy_asks': 'Your GF wants to talk like pirates for an entire weekend.',
     'girl_asks': 'Your BF wants to legally change his name to "Optimus Prime".'
   },
   {
@@ -386,15 +386,15 @@ const List<Map<String, dynamic>> howMadBank = [
   },
   {
     'boy_asks': 'She wants full access to your phone password and location at all times.',
-    'girl_asks': 'He likes and bookmarks Instagram pictures of swimsuit models.'
+    'girl_asks': 'He likes and bookmarks recipes but never cooks any of them.'
   },
   {
-    'boy_asks': 'She posts a thirst trap on Instagram but doesn\'t mention you in the caption.',
+    'boy_asks': 'She posts your holiday photo on Instagram but doesn\'t mention you in the caption.',
     'girl_asks': 'He expects you to do the majority of the cooking and cleaning, even if you both work.'
   },
   {
     'boy_asks': 'She goes on a girls\' trip to Vegas and goes clubbing until 4 AM.',
-    'girl_asks': 'He goes to a bachelor party at a strip club and stays out all night.'
+    'girl_asks': 'He goes to a gaming night with friends and forgets to text you back.'
   },
   {
     'boy_asks': 'She asks you to completely stop talking to a female friend she doesn\'t like.',
@@ -409,11 +409,11 @@ const List<Map<String, dynamic>> howMadBank = [
     'girl_asks': 'He makes big financial investments without consulting you first.'
   },
   {
-    'boy_asks': 'She openly flirts with a waiter just to get free drinks for the table.',
+    'boy_asks': 'She sings loudly to a waiter just to get free dessert for the table.',
     'girl_asks': 'He complains about you to his mom when you guys have an argument.'
   },
   {
-    'boy_asks': 'She talks about your private intimacy details with her best friends.',
+    'boy_asks': 'She talks about your most embarrassing stories with her best friends.',
     'girl_asks': 'He jokingly teases you about a physical insecurity in front of his friends.'
   },
   {
@@ -427,7 +427,7 @@ const List<Map<String, dynamic>> howMadBank = [
   },
   {
     'boy_asks': 'She demands veto power over what you wear when you go out together.',
-    'girl_asks': 'He brings up a hypothetical "hall pass" celebrity he wants to sleep with.'
+    'girl_asks': 'He brings up his childhood celebrity crush at dinner.'
   },
   {
     'boy_asks': 'She gets mad when you take more than 10 minutes to reply to a text.',
@@ -458,8 +458,8 @@ const List<Map<String, dynamic>> howMadBank = [
     'girl_asks': 'He falls asleep when you are trying to have a serious emotional conversation.'
   },
   {
-    'boy_asks': 'She flirts with your brother as a joke.',
-    'girl_asks': 'He flirts with your sister as a joke.'
+    'boy_asks': 'She teams up with your brother to prank you.',
+    'girl_asks': 'He teams up with your sister to prank you.'
   },
   // 21-30
   {
@@ -499,8 +499,8 @@ const List<Map<String, dynamic>> howMadBank = [
     'girl_asks': 'He complains every single time you ask him to take one picture of you.'
   },
   {
-    'boy_asks': 'She gets excessively drunk at your family gathering.',
-    'girl_asks': 'He gets excessively drunk at your family gathering.'
+    'boy_asks': 'She falls asleep at your family gathering.',
+    'girl_asks': 'He falls asleep at your family gathering.'
   }
 ];
 
@@ -523,7 +523,7 @@ const Map<String, List<String>> dateIdeasCategories = {
   'Fancy Evenings': [
     'Fine Dining', 'Theater Show', 'Symphony', 'Wine Tasting', 'Rooftop Bar', 
     'Jazz Club', 'Gala', 'Opera', 'Ballet', 'Five-Star Hotel Staycation',
-    'Helicopter Tour at Night', 'Private Boat Charter', 'Couples Massage', 'Speakeasy Bar Hopping', 'Art Gallery Opening'
+    'Helicopter Tour at Night', 'Private Boat Charter', 'Cooking Class', 'Street Food Tour', 'Art Gallery Opening'
   ],
 };
 

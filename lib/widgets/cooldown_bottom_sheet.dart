@@ -88,7 +88,7 @@ class _CooldownBottomSheetState extends State<CooldownBottomSheet> {
             ),
             const SizedBox(height: 8),
             Text(
-              "Let the tension build... wait ${_formatDuration(_timeLeft)} before your next session.",
+              "Take a little break... wait ${_formatDuration(_timeLeft)} before your next session.",
               textAlign: TextAlign.center,
               style: GoogleFonts.poppins(fontSize: 14, color: Colors.white70),
             ),
